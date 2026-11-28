@@ -1,5 +1,7 @@
 # Contratos e Prazos
 
+**Navegação** · [Funcionalidades implementadas nesta branch](#funcionalidades-implementadas-nesta-branch) · [Instalar e testar](#instalar-e-testar) · [Exemplo de uso no terminal](#exemplo-de-uso-no-terminal) · [Código e estudo](docs/ENGENHARIA_REVERSA.md)
+
 Gerenciador local em **Python 3.10+**, com cadastro, renovação e alertas de vencimento. O núcleo antigo (`Contrato` e `proximos_vencimentos`) permanece compatível.
 
 ## Funcionalidades implementadas nesta branch
@@ -97,3 +99,9 @@ O JSON informa a data de referência, janela de alerta e situação de cada cont
 O [guia de validação](docs/GUIA_DE_VALIDACAO.md) contém testes de regressão, pontos críticos e critérios para revisar a próxima alteração.
 \nA API legada `Contrato(nome, vencimento)` agora exige uma data `date` real e um nome válido de até 160 caracteres, removendo espaços nas extremidades. A consulta de próximos vencimentos rejeita janelas não inteiras e desempata prazos iguais pelo nome do contrato.\n
 Assim como o registro completo, a consulta legada limita sua entrada a 3.000 contratos e rejeita coleções maiores antes da ordenação dos vencimentos.
+
+## Código e roteiro de estudo
+
+Como imporia que uma renovação preserve o histórico e avance a data corretamente? O [guia de engenharia reversa](docs/ENGENHARIA_REVERSA.md) reúne o mapa dos módulos e uma pergunta técnica baseada no projeto.
+
+Mantido por [João Junior](https://github.com/juniordev830).
