@@ -136,6 +136,25 @@ def test_registry_summary_counts_and_nearest_date():
     assert registry_summary([], TODAY)["next_expiration"] is None
 
 
+@pytest.mark.parametrize("window, due", [(0, 1), (1, 2), (31, 3)])
+def test_registry_summary_uses_the_same_window_as_search(window, due):
+    entries = [
+        make_contract(id=str(index), expires_on=TODAY + timedelta(days=delta))
+        for index, delta in enumerate((-1, 0, 1, 31))
+    ]
+    report = registry_summary(entries, TODAY, days=window)
+    assert report["expired"] == 1
+    assert report["due"] == len(search_contracts(entries, TODAY, status="due", days=window)) == due
+    assert report["active"] == 3 - due
+    assert report["next_expiration"] == TODAY.isoformat()
+
+
+@pytest.mark.parametrize("window", [-1, 3651, True])
+def test_registry_summary_rejects_invalid_window_on_empty_registry(window):
+    with pytest.raises(ValueError, match="janela de alerta"):
+        registry_summary([], TODAY, days=window)
+
+
 def test_search_validates_reference_date_and_window_even_without_records():
     with pytest.raises(ValueError, match="data de referência"):
         search_contracts([], "2026-11-11")

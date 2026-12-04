@@ -56,6 +56,8 @@ def parser() -> argparse.ArgumentParser:
     remove.add_argument("id")
 
     summary = actions.add_parser("summary", help="relatório consolidado")
+    summary.add_argument("--days", type=int, default=30,
+                         help="janela de alerta de 0 a 3650 dias (padrão: 30)")
     summary.add_argument("--as-of", default=None, metavar="AAAA-MM-DD",
                          help="data de referência reproduzível para o relatório")
     return root
@@ -119,7 +121,7 @@ def main(argv: list[str] | None = None) -> int:
             print(export_contracts(entries, today, format=args.format,
                   status=args.status, query=args.query, days=args.days), end="")
         elif args.command == "summary":
-            total = registry_summary(entries, today)
+            total = registry_summary(entries, today, days=args.days)
             print(f"Contratos: {total['total']}")
             print(f"Ativos: {total['active']}")
             print(f"A vencer: {total['due']}")
