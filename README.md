@@ -1,10 +1,10 @@
 # Contratos e Prazos
 
-**Navegação** · [Funcionalidades implementadas nesta branch](#funcionalidades-implementadas-nesta-branch) · [Instalar e testar](#instalar-e-testar) · [Exemplo de uso no terminal](#exemplo-de-uso-no-terminal) · [Código e estudo](docs/ENGENHARIA_REVERSA.md)
+**Navegação** · [Funcionalidades implementadas](#funcionalidades-implementadas) · [Instalar e testar](#instalar-e-testar) · [Exemplo de uso no terminal](#exemplo-de-uso-no-terminal) · [Código e estudo](docs/ENGENHARIA_REVERSA.md)
 
 Gerenciador local em **Python 3.10+**, com cadastro, renovação e alertas de vencimento. O núcleo antigo (`Contrato` e `proximos_vencimentos`) permanece compatível.
 
-## Funcionalidades implementadas nesta branch
+## Funcionalidades implementadas
 
 - Cadastro e exclusão de contratos com identificação única.
 - Validação de datas reais, valores em centavos, nomes e prazos.
@@ -34,13 +34,13 @@ python -m contratos_prazos.cli list
 python -m contratos_prazos.cli list --status due --days 90
 python -m contratos_prazos.cli list --query suporte
 python -m contratos_prazos.cli list --status due --as-of 2026-11-11
-python -m contratos_prazos.cli summary --as-of 2026-11-11
+python -m contratos_prazos.cli summary --as-of 2026-11-11 --days 90
 python -m contratos_prazos.cli renew DEMO-001 --dry-run
 python -m contratos_prazos.cli renew DEMO-001
 python -m contratos_prazos.cli remove DEMO-001
 ```
 
-O valor `120000` significa **R$ 1.200,00** em centavos. Datas usam `AAAA-MM-DD`. Os comandos `list` e `summary` aceitam `--as-of AAAA-MM-DD` para reproduzir a situação em uma data de referência, sem depender do relógio do computador. Sem `--as-of`, utilizam a data local do sistema. O intervalo de alerta `--days` deve estar entre 0 e 3650 mesmo quando não há contratos. Renovar adiciona o prazo informado ao vencimento anterior, independentemente da data de execução. Use `renew ID --dry-run` para conferir a data futura e a contagem de renovações **sem modificar o arquivo**. O cálculo respeita `--days N` quando informado; sem esse parâmetro, utiliza o prazo cadastrado. Confirme a mudança executando `renew ID` sem `--dry-run`. Um contrato inexistente ou prazo inválido gera erro sem gravação.
+O valor `120000` significa **R$ 1.200,00** em centavos. Datas usam `AAAA-MM-DD`. Os comandos `list` e `summary` aceitam `--as-of AAAA-MM-DD` para reproduzir a situação em uma data de referência, sem depender do relógio do computador. Sem `--as-of`, utilizam a data local do sistema. Em `list`, `export` e `summary`, a janela de alerta `--days` vai de 0 a 3650 (padrão: 30). Com a mesma data e janela, o total “A vencer” do resumo corresponde à listagem `--status due` sem filtro de busca. Renovar adiciona o prazo informado ao vencimento anterior, independentemente da data de execução. Use `renew ID --dry-run` para conferir a data futura e a contagem de renovações **sem modificar o arquivo**. O cálculo respeita `--days N` quando informado; sem esse parâmetro, utiliza o prazo cadastrado. Confirme a mudança executando `renew ID` sem `--dry-run`. Um contrato inexistente ou prazo inválido gera erro sem gravação.
 
 ## Onde o registro fica
 

@@ -102,3 +102,27 @@ def test_cli_explicit_reference_date_reproduces_expiration_status(tmp_path):
     assert malformed.returncode == 2
     assert "data" in malformed.stderr
     assert "Traceback" not in malformed.stderr
+
+def test_cli_summary_uses_explicit_alert_window_without_writing(tmp_path):
+    path = tmp_path / "contracts.json"
+    add = run_cli(path, "add", "demo1", "Contrato de teste", "Empresa X",
+                  "2026-01-01", "2026-12-20", "5000")
+    assert add.returncode == 0, add.stderr
+    original = path.read_bytes()
+    reference = ("--as-of", "2026-11-01")
+    default = run_cli(path, "summary", *reference)
+    assert default.returncode == 0, default.stderr
+    assert "A vencer: 0" in default.stdout
+    extended = run_cli(path, "summary", *reference, "--days", "49")
+    assert extended.returncode == 0, extended.stderr
+    assert "A vencer: 1" in extended.stdout
+    listing = run_cli(path, "list", "--status", "due", *reference, "--days", "49")
+    assert listing.returncode == 0, listing.stderr
+    assert "demo1" in listing.stdout and "status=due" in listing.stdout
+    assert path.read_bytes() == original
+
+    missing = path.with_name("missing.json")
+    invalid = run_cli(missing, "summary", "--days", "3651")
+    assert invalid.returncode == 2
+    assert "janela de alerta" in invalid.stderr
+    assert not missing.exists()

@@ -170,12 +170,13 @@ def search_contracts(
     )
 
 
-def registry_summary(records: list[ContractRecord], today: date) -> dict[str, Any]:
-    entries = search_contracts(records, today)
-    counts = {
-        status: sum(contract_status(item, today) == status for item in entries)
-        for status in ("expired", "due", "active")
-    }
+def registry_summary(
+    records: list[ContractRecord], today: date, *, days: int = 30,
+) -> dict[str, Any]:
+    entries = search_contracts(records, today, days=days)
+    counts = dict.fromkeys(("expired", "due", "active"), 0)
+    for item in entries:
+        counts[contract_status(item, today, days)] += 1
     return {
         "total": len(entries),
         **counts,
