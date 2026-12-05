@@ -1,13 +1,16 @@
 import csv
 import io
 import json
+import os
+import subprocess
+import sys
 from datetime import date
 
 import pytest
 
 from contratos_prazos.exporting import export_contracts
 from contratos_prazos.records import ContractRecord
-from test_cli import run_cli
+from test_cli import ROOT, run_cli
 
 TODAY = date(2026,11,11)
 
@@ -54,3 +57,16 @@ def test_cli_export_preserves_file_and_has_no_human_text_in_json(tmp_path):
     assert result.returncode==0 and len(result.stdout.splitlines())==1
     assert run_cli(path,"export","--days","-1").returncode==2
     assert path.read_bytes()==before
+
+def test_cli_csv_uses_one_crlf_without_windows_text_translation(tmp_path):
+    path = tmp_path / "missing.json"
+    result = subprocess.run(
+        [sys.executable, "-m", "contratos_prazos.cli", "--data", str(path),
+         "export", "--format", "csv", "--as-of", "2026-11-11"],
+        cwd=ROOT, env={**os.environ, "PYTHONPATH": str(ROOT / "src")},
+        capture_output=True, timeout=10,
+    )
+    assert result.returncode == 0, result.stderr
+    expected = export_contracts([], TODAY, format="csv").encode("ascii")
+    assert result.stdout == expected
+    assert not path.exists()

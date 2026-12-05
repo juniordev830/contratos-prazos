@@ -105,3 +105,14 @@ Assim como o registro completo, a consulta legada limita sua entrada a 3.000 con
 Como imporia que uma renovação preserve o histórico e avance a data corretamente? O [guia de engenharia reversa](docs/ENGENHARIA_REVERSA.md) reúne o mapa dos módulos e uma pergunta técnica baseada no projeto.
 
 Mantido por [João Junior](https://github.com/juniordev830).
+
+### Gravação do catálogo
+
+Em disco local, `add`, `renew` (sem `--dry-run`) e `remove` usam uma
+trava por catálogo para evitar que dois comandos sobrescrevam o trabalho
+um do outro. Se estiver ocupado por mais de três segundos, o comando
+retorna erro sem gravar; basta tentar de novo. O arquivo vazio
+`.contratos.json.lock` (nome derivado do catálogo) é normal: não o apague
+durante o uso. Consultas e simulações não o criam. A trava não coordena
+editores externos, versões antigas ou pastas sincronizadas pela rede.
+Veja a [especificação](docs/specs/001-gravacoes-concorrentes.md).

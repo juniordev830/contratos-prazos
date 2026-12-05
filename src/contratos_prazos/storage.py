@@ -1,11 +1,13 @@
 """Versioned, locally stored JSON contracts; no network or external services."""
 from __future__ import annotations
 
+from collections.abc import Callable
 import json
 import os
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 
+from ._locking import exclusive_catalog
 from .records import ContractRecord, validate_registry
 
 MAX_BYTES = 1_000_000
@@ -93,3 +95,17 @@ def save_contracts(records: list[ContractRecord], path: Path | None = None) -> i
         if temporary is not None:
             Path(temporary).unlink(missing_ok=True)
     return len(catalog)
+
+
+def update_contracts(
+    transform: Callable[[list[ContractRecord]], list[ContractRecord]],
+    path: Path | None = None,
+) -> list[ContractRecord]:
+    """Read, modify and replace a catalog under one local writer lock."""
+    requested = path if path is not None else default_path()
+    target = requested.parent.resolve() / requested.name
+    target.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+    with exclusive_catalog(target):
+        updated = transform(load_contracts(target))
+        save_contracts(updated, target)
+        return updated
