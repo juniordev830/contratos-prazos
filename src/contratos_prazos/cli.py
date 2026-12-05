@@ -10,7 +10,7 @@ from .records import (
     ContractRecord, parse_date, add_contract, remove_contract,
     renew_contract, search_contracts, contract_status, registry_summary,
 )
-from .storage import load_contracts, save_contracts
+from .storage import load_contracts, update_contracts
 from .exporting import export_contracts
 
 
@@ -73,7 +73,10 @@ def main(argv: list[str] | None = None) -> int:
         today = (parse_date(args.as_of)
                  if args.command in ("list", "summary", "export") and args.as_of is not None
                  else date.today())
-        entries = load_contracts(args.data)
+        read_only = args.command in ("list", "summary", "export") or (
+            args.command == "renew" and args.dry_run
+        )
+        entries = load_contracts(args.data) if read_only else []
         if args.command == "add":
             item = ContractRecord(
                 id=args.id,
@@ -85,10 +88,13 @@ def main(argv: list[str] | None = None) -> int:
                 renewal_days=args.renewal_days,
                 notes=args.notes,
             )
-            count = save_contracts(add_contract(entries, item), args.data)
+            count = len(update_contracts(lambda entries: add_contract(entries, item), args.data))
             print(f"Contrato cadastrado: {item.id} (total: {count})")
         elif args.command == "renew":
-            updated = renew_contract(entries, args.id, args.days)
+            def renew(entries):
+                return renew_contract(entries, args.id, args.days)
+
+            updated = renew(entries) if args.dry_run else update_contracts(renew, args.data)
             item = next(item for item in updated if item.id == args.id)
             if args.dry_run:
                 original = next(item for item in entries if item.id == args.id)
@@ -99,10 +105,9 @@ def main(argv: list[str] | None = None) -> int:
                     f"renovações: {original.renewal_count} -> {item.renewal_count}"
                 )
             else:
-                save_contracts(updated, args.data)
                 print(f"Renovação registrada: {item.id}; novo vencimento {item.expires_on}")
         elif args.command == "remove":
-            save_contracts(remove_contract(entries, args.id), args.data)
+            update_contracts(lambda entries: remove_contract(entries, args.id), args.data)
             print(f"Contrato excluído: {args.id}")
         elif args.command == "list":
             selected = search_contracts(
