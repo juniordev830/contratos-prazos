@@ -123,8 +123,17 @@ def main(argv: list[str] | None = None) -> int:
                     f"R$ {item.amount_cents // 100},{item.amount_cents % 100:02d}"
                 )
         elif args.command == "export":
-            print(export_contracts(entries, today, format=args.format,
-                  status=args.status, query=args.query, days=args.days), end="")
+            report = export_contracts(entries, today, format=args.format,
+                                      status=args.status, query=args.query, days=args.days)
+            output = getattr(sys.stdout, "buffer", None)
+            if args.format == "csv" and output is not None:
+                # The CSV exporter already supplies CRLF. Bypass text newline
+                # conversion so Windows does not emit CRCRLF.
+                sys.stdout.flush()
+                output.write(report.encode(sys.stdout.encoding or "utf-8",
+                                           errors=sys.stdout.errors or "strict"))
+            else:
+                sys.stdout.write(report)
         elif args.command == "summary":
             total = registry_summary(entries, today, days=args.days)
             print(f"Contratos: {total['total']}")
