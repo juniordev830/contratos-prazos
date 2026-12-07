@@ -126,12 +126,11 @@ def main(argv: list[str] | None = None) -> int:
             report = export_contracts(entries, today, format=args.format,
                                       status=args.status, query=args.query, days=args.days)
             output = getattr(sys.stdout, "buffer", None)
-            if args.format == "csv" and output is not None:
-                # The CSV exporter already supplies CRLF. Bypass text newline
-                # conversion so Windows does not emit CRCRLF.
+            if output is not None:
+                # Machine-readable exports use UTF-8 regardless of the console.
+                # Writing bytes also preserves the CSV exporter's CRLF on Windows.
                 sys.stdout.flush()
-                output.write(report.encode(sys.stdout.encoding or "utf-8",
-                                           errors=sys.stdout.errors or "strict"))
+                output.write(report.encode("utf-8"))
             else:
                 sys.stdout.write(report)
         elif args.command == "summary":
