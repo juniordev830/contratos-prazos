@@ -42,6 +42,12 @@ python -m contratos_prazos.cli remove DEMO-001
 
 O valor `120000` significa **R$ 1.200,00** em centavos. Datas usam `AAAA-MM-DD`. Os comandos `list` e `summary` aceitam `--as-of AAAA-MM-DD` para reproduzir a situação em uma data de referência, sem depender do relógio do computador. Sem `--as-of`, utilizam a data local do sistema. Em `list`, `export` e `summary`, a janela de alerta `--days` vai de 0 a 3650 (padrão: 30). Com a mesma data e janela, o total “A vencer” do resumo corresponde à listagem `--status due` sem filtro de busca. Renovar adiciona o prazo informado ao vencimento anterior, independentemente da data de execução. Use `renew ID --dry-run` para conferir a data futura e a contagem de renovações **sem modificar o arquivo**. O cálculo respeita `--days N` quando informado; sem esse parâmetro, utiliza o prazo cadastrado. Confirme a mudança executando `renew ID` sem `--dry-run`. Um contrato inexistente ou prazo inválido gera erro sem gravação.
 
+Para confirmar uma prévia sem renovar duas vezes após outra gravação, informe o
+vencimento que você conferiu: `renew ID --if-expires-on 2026-12-31`. Se o
+vencimento atual for diferente, o comando informa as duas datas e não grava.
+A opção também funciona com `--dry-run`. Veja a
+[especificação da condição](docs/specs/002-vencimento-esperado-na-renovacao.md).
+
 ## Onde o registro fica
 
 Por padrão, os dados são gravados em:

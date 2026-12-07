@@ -115,12 +115,21 @@ def remove_contract(records: list[ContractRecord], contract_id: str) -> list[Con
 
 
 def renew_contract(
-    records: list[ContractRecord], contract_id: str, days: int | None = None,
+    records: list[ContractRecord], contract_id: str, days: int | None = None, *,
+    expected_expiration: date | None = None,
 ) -> list[ContractRecord]:
     existing = validate_registry(records)
     target = next((item for item in existing if item.id == contract_id), None)
     if target is None:
         raise KeyError("contrato não encontrado: " + contract_id)
+    if expected_expiration is not None:
+        if type(expected_expiration) is not date:
+            raise ValueError("vencimento esperado deve ser uma data")
+        if target.expires_on != expected_expiration:
+            raise ValueError(
+                f"vencimento esperado {expected_expiration}, mas o atual é {target.expires_on}; "
+                "confira o contrato antes de renovar"
+            )
     renewal_days = target.renewal_days if days is None else days
     if type(renewal_days) is not int or not 1 <= renewal_days <= 3650:
         raise ValueError("renovação precisa de 1 a 3650 dias")

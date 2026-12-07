@@ -22,7 +22,7 @@ def cli(path, *arguments):
     )
 
 
-def simultaneous(*calls):
+def simultaneous(*calls, expected_codes=None):
     start = Barrier(len(calls), timeout=10)
 
     def at_the_same_time(f):
@@ -31,8 +31,10 @@ def simultaneous(*calls):
 
     with ThreadPoolExecutor(max_workers=len(calls)) as pool:
         results = list(pool.map(at_the_same_time, calls))
-    for result in results:
-        assert result.returncode == 0, result.stderr
+    assert sorted(result.returncode for result in results) == (
+        [0] * len(results) if expected_codes is None else expected_codes
+    ), [result.stderr for result in results]
+    return results
 
 
 def test_simultaneous_adds_preserve_every_contract(tmp_path):
@@ -49,6 +51,22 @@ def test_simultaneous_renewals_accumulate(tmp_path):
     [contract] = load_contracts(path)
     assert contract.renewal_count == 2
     assert contract.expires_on.isoformat() == "2027-03-01"
+
+
+def test_same_expiration_guard_allows_exactly_one_concurrent_renewal(tmp_path):
+    path = tmp_path / "contracts.json"
+    assert cli(path, "add", "demo", *ADD).returncode == 0
+
+    def apply():
+        return cli(path, "renew", "demo", "--if-expires-on", "2026-12-31")
+
+    results = simultaneous(apply, apply, expected_codes=[0, 2])
+    rejected = next(result for result in results if result.returncode == 2)
+    assert "2026-12-31" in rejected.stderr
+    assert "2027-01-30" in rejected.stderr
+    [contract] = load_contracts(path)
+    assert contract.renewal_count == 1
+    assert contract.expires_on.isoformat() == "2027-01-30"
 
 
 def test_occupied_catalog_preserves_bytes_and_retry_works(tmp_path):

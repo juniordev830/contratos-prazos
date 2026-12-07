@@ -49,6 +49,8 @@ def parser() -> argparse.ArgumentParser:
     renew = actions.add_parser("renew", help="registrar renovação")
     renew.add_argument("id")
     renew.add_argument("--days", type=int, default=None)
+    renew.add_argument("--if-expires-on", metavar="AAAA-MM-DD",
+                       help="só renovar se o vencimento atual for esta data")
     renew.add_argument("--dry-run", action="store_true",
                        help="simular renovação sem alterar o arquivo JSON")
 
@@ -91,8 +93,10 @@ def main(argv: list[str] | None = None) -> int:
             count = len(update_contracts(lambda entries: add_contract(entries, item), args.data))
             print(f"Contrato cadastrado: {item.id} (total: {count})")
         elif args.command == "renew":
+            expected = parse_date(args.if_expires_on) if args.if_expires_on is not None else None
+
             def renew(entries):
-                return renew_contract(entries, args.id, args.days)
+                return renew_contract(entries, args.id, args.days, expected_expiration=expected)
 
             updated = renew(entries) if args.dry_run else update_contracts(renew, args.data)
             item = next(item for item in updated if item.id == args.id)
