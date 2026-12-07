@@ -72,3 +72,26 @@ def test_invalid_dry_run_leaves_previous_state_intact(tmp_path):
     missing = command(new_file, "renew", "missing", "--dry-run")
     assert missing.returncode == 2
     assert not new_file.exists()
+
+
+
+def test_expiration_guard_checks_preview_and_preserves_stale_catalog(tmp_path):
+    path = tmp_path / "contracts.json"
+    created = command(
+        path, "add", "guarded", "Contrato fictício", "Empresa de Teste",
+        "2026-01-01", "2026-12-31", "10000", "--renewal-days", "30",
+    )
+    assert created.returncode == 0, created.stderr
+    before = path.read_bytes()
+    before_mtime = path.stat().st_mtime_ns
+
+    preview = command(path, "renew", "guarded", "--if-expires-on", "2026-12-31", "--dry-run")
+    assert preview.returncode == 0, preview.stderr
+    assert "2027-01-30" in preview.stdout
+    for expected, message in (("2026-12-30", "2026-12-31"), ("2026-02-29", "calendário")):
+        result = command(path, "renew", "guarded", "--if-expires-on", expected)
+        assert result.returncode == 2
+        assert result.stdout == ""
+        assert message in result.stderr
+        assert path.read_bytes() == before
+        assert path.stat().st_mtime_ns == before_mtime
