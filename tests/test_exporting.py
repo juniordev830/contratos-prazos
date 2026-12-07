@@ -10,6 +10,7 @@ import pytest
 
 from contratos_prazos.exporting import export_contracts
 from contratos_prazos.records import ContractRecord
+from contratos_prazos.storage import save_contracts
 from test_cli import ROOT, run_cli
 
 TODAY = date(2026,11,11)
@@ -70,3 +71,23 @@ def test_cli_csv_uses_one_crlf_without_windows_text_translation(tmp_path):
     expected = export_contracts([], TODAY, format="csv").encode("ascii")
     assert result.stdout == expected
     assert not path.exists()
+
+
+@pytest.mark.parametrize("formato", ("json", "csv"))
+@pytest.mark.parametrize("codificacao_terminal", ("cp1252", "ascii"))
+def test_export_cli_em_utf8_independente_do_terminal(tmp_path, formato, codificacao_terminal):
+    caminho = tmp_path / "demo.json"
+    contratos = [contract(title="Revisão de manutenção", notes="Conferir até terça-feira.")]
+    save_contracts(contratos, caminho)
+    anterior = caminho.read_bytes()
+    resultado = subprocess.run(
+        [sys.executable, "-m", "contratos_prazos.cli", "--data", str(caminho),
+         "export", "--format", formato, "--as-of", TODAY.isoformat()],
+        cwd=ROOT,
+        env={**os.environ, "PYTHONPATH": str(ROOT / "src"), "PYTHONIOENCODING": codificacao_terminal},
+        capture_output=True,
+        timeout=10,
+    )
+    assert resultado.returncode == 0, resultado.stderr
+    assert resultado.stdout == export_contracts(contratos, TODAY, format=formato).encode("utf-8")
+    assert caminho.read_bytes() == anterior
