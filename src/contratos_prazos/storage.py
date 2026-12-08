@@ -35,23 +35,24 @@ def _reject_nonfinite_number(value: str) -> None:
     raise ValueError(f"número JSON não finito: {value}")
 
 
-def load_contracts(path: Path | None = None) -> list[ContractRecord]:
-    target = path if path is not None else default_path()
+def _read_catalog_bytes(target: Path) -> bytes:
+    if target.stat().st_size > MAX_BYTES:
+        raise ValueError("arquivo de contratos muito grande")
+    # Bound the actual read as well as the stat check (file may grow between them).
+    with target.open("rb") as stream:
+        raw = stream.read(MAX_BYTES + 1)
+    if len(raw) > MAX_BYTES:
+        raise ValueError("arquivo de contratos muito grande")
+    return raw
+
+
+def _decode_contracts(raw: bytes) -> list[ContractRecord]:
     try:
-        if target.stat().st_size > MAX_BYTES:
-            raise ValueError("arquivo de contratos muito grande")
-        # Bound the actual read as well as the stat check (file may grow between them).
-        with target.open("rb") as stream:
-            raw = stream.read(MAX_BYTES + 1)
-        if len(raw) > MAX_BYTES:
-            raise ValueError("arquivo de contratos muito grande")
         payload = json.loads(
             raw.decode("utf-8"),
             object_pairs_hook=_reject_duplicate_keys,
             parse_constant=_reject_nonfinite_number,
         )
-    except FileNotFoundError:
-        return []
     except (json.JSONDecodeError, UnicodeDecodeError, RecursionError) as error:
         raise ValueError("arquivo JSON inválido; use codificação UTF-8") from error
     if (
@@ -66,6 +67,24 @@ def load_contracts(path: Path | None = None) -> list[ContractRecord]:
     ])
 
 
+def load_contracts(path: Path | None = None) -> list[ContractRecord]:
+    target = path if path is not None else default_path()
+    try:
+        raw = _read_catalog_bytes(target)
+    except FileNotFoundError:
+        return []
+    return _decode_contracts(raw)
+
+
+def backup_contracts(destination: Path, path: Path | None = None) -> int:
+    """Publish an exact, validated copy without replacing an existing file."""
+    source = path if path is not None else default_path()
+    raw = _read_catalog_bytes(source)
+    catalog = _decode_contracts(raw)
+    _write_atomic(destination, raw, replace=False)
+    return len(catalog)
+
+
 def save_contracts(records: list[ContractRecord], path: Path | None = None) -> int:
     catalog = validate_registry(records)
     target = path if path is not None else default_path()
@@ -78,7 +97,11 @@ def save_contracts(records: list[ContractRecord], path: Path | None = None) -> i
         raise ValueError("catálogo excede 1 MB")
     target.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
 
-    # Atomic replace keeps a valid older version if the write fails.
+    _write_atomic(target, encoded, replace=True)
+    return len(catalog)
+
+
+def _write_atomic(target: Path, encoded: bytes, *, replace: bool) -> None:
     temporary: str | None = None
     try:
         with NamedTemporaryFile(
@@ -90,11 +113,18 @@ def save_contracts(records: list[ContractRecord], path: Path | None = None) -> i
             output.write(encoded)
             output.flush()
             os.fsync(output.fileno())
-        os.replace(temporary, target)
+        if replace:
+            os.replace(temporary, target)
+        else:
+            # The temporary file is on the same filesystem and fully written.
+            # Linking publishes it without overwriting any existing name.
+            try:
+                os.link(temporary, target)
+            except FileExistsError as error:
+                raise ValueError("destino do backup já existe") from error
     finally:
         if temporary is not None:
             Path(temporary).unlink(missing_ok=True)
-    return len(catalog)
 
 
 def update_contracts(

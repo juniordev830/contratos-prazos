@@ -10,7 +10,7 @@ from .records import (
     ContractRecord, parse_date, add_contract, remove_contract,
     renew_contract, search_contracts, contract_status, registry_summary,
 )
-from .storage import load_contracts, update_contracts
+from .storage import backup_contracts, load_contracts, update_contracts
 from .exporting import export_contracts
 
 
@@ -45,6 +45,9 @@ def parser() -> argparse.ArgumentParser:
     export.add_argument("--days", type=int, default=30)
     export.add_argument("--query", default="")
     export.add_argument("--as-of", default=None, metavar="AAAA-MM-DD")
+
+    backup = actions.add_parser("backup", help="criar cópia verificada do catálogo sem sobrescrever")
+    backup.add_argument("destination", type=Path, metavar="DESTINO")
 
     renew = actions.add_parser("renew", help="registrar renovação")
     renew.add_argument("id")
@@ -95,6 +98,9 @@ def main(argv: list[str] | None = None) -> int:
             )
             count = len(update_contracts(lambda entries: add_contract(entries, item), args.data))
             print(f"Contrato cadastrado: {item.id} (total: {count})")
+        elif args.command == "backup":
+            count = backup_contracts(args.destination, args.data)
+            print(f"Cópia criada (contratos: {count})")
         elif args.command == "renew":
             expected = parse_date(args.if_expires_on) if args.if_expires_on is not None else None
 
