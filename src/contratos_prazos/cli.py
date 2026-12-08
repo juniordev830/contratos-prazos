@@ -62,6 +62,9 @@ def parser() -> argparse.ArgumentParser:
                          help="janela de alerta de 0 a 3650 dias (padrão: 30)")
     summary.add_argument("--as-of", default=None, metavar="AAAA-MM-DD",
                          help="data de referência reproduzível para o relatório")
+    for action in (listing, export, summary):
+        action.add_argument("--only-started", action="store_true", dest="started_only",
+                            help="incluir somente contratos iniciados na data de referência ou antes")
     return root
 
 
@@ -116,6 +119,7 @@ def main(argv: list[str] | None = None) -> int:
         elif args.command == "list":
             selected = search_contracts(
                 entries, today, status=args.status, query=args.query, days=args.days,
+                started_only=args.started_only,
             )
             if not selected:
                 print("Nenhum contrato encontrado.")
@@ -128,7 +132,8 @@ def main(argv: list[str] | None = None) -> int:
                 )
         elif args.command == "export":
             report = export_contracts(entries, today, format=args.format,
-                                      status=args.status, query=args.query, days=args.days)
+                                      status=args.status, query=args.query, days=args.days,
+                                      started_only=args.started_only)
             output = getattr(sys.stdout, "buffer", None)
             if output is not None:
                 # Machine-readable exports use UTF-8 regardless of the console.
@@ -138,7 +143,7 @@ def main(argv: list[str] | None = None) -> int:
             else:
                 sys.stdout.write(report)
         elif args.command == "summary":
-            total = registry_summary(entries, today, days=args.days)
+            total = registry_summary(entries, today, days=args.days, started_only=args.started_only)
             print(f"Contratos: {total['total']}")
             print(f"Ativos: {total['active']}")
             print(f"A vencer: {total['due']}")
