@@ -71,6 +71,20 @@ GX_CONTRACTS_FILE=/tmp/contratos-demo.json python -m contratos_prazos.cli list
 
 Evite publicar arquivos JSON reais no GitHub: podem conter dados confidenciais de empresas ou clientes. O programa não criptografa os dados nem mantém backup automático.
 
+Para criar um backup manual, use um destino novo em pasta privada já existente.
+O comando valida o catálogo e copia seus bytes sem escrever na origem nem
+substituir o destino. Consulte a cópia com `--data`, sem restaurá-la sobre
+o catálogo ativo:
+
+```bash
+python -m contratos_prazos.cli --data /tmp/contratos-demo.json backup /tmp/contratos-demo-copia.json
+python -m contratos_prazos.cli --data /tmp/contratos-demo-copia.json list
+```
+
+O sistema de arquivos do destino precisa suportar hard links para publicar a
+cópia completa sem sobrescrever. Veja os
+[critérios do backup](docs/specs/004-backup-local.md).
+
 ## API para outros aplicativos
 
 ```python
