@@ -12,14 +12,19 @@ from .records import ContractRecord, contract_status, search_contracts
 def export_contracts(
     records: list[ContractRecord], today: date, *, format: str = "json",
     status: str = "all", query: str = "", days: int = 30,
+    started_only: bool = False,
 ) -> str:
     if format not in ("json", "csv"):
         raise ValueError("formato deve ser json ou csv")
-    selected = search_contracts(records, today, status=status, query=query, days=days)
+    selected = search_contracts(
+        records, today, status=status, query=query, days=days, started_only=started_only,
+    )
     rows = [dict(item.to_dict(), status=contract_status(item, today, days)) for item in selected]
     if format == "json":
-        return json.dumps({"as_of": today.isoformat(), "alert_days": days,
-                           "contracts": rows}, ensure_ascii=False, indent=2) + "\n"
+        filters = {"as_of": today.isoformat(), "alert_days": days}
+        if started_only:
+            filters["started_only"] = True
+        return json.dumps({**filters, "contracts": rows}, ensure_ascii=False, indent=2) + "\n"
 
     fields = ("id", "title", "counterparty", "started_on", "expires_on",
               "amount_cents", "renewal_days", "renewal_count", "notes", "status")

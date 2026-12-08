@@ -155,6 +155,7 @@ def contract_status(item: ContractRecord, today: date, days: int = 30) -> str:
 def search_contracts(
     records: list[ContractRecord], today: date, *,
     status: str = "all", query: str = "", days: int = 30,
+    started_only: bool = False,
 ) -> list[ContractRecord]:
     if status not in ("all", "expired", "due", "active"):
         raise ValueError("status inválido")
@@ -165,11 +166,14 @@ def search_contracts(
         raise ValueError("data de referência inválida")
     if type(days) is not int or not 0 <= days <= 3650:
         raise ValueError("janela de alerta fora do limite")
+    if type(started_only) is not bool:
+        raise ValueError("filtro de início precisa ser booleano")
     words = query.casefold().strip()
     return sorted(
         (
             item for item in validate_registry(records)
-            if (status == "all" or contract_status(item, today, days) == status)
+            if (not started_only or item.started_on <= today)
+            and (status == "all" or contract_status(item, today, days) == status)
             and (not words or any(
                 words in value.casefold()
                 for value in (item.title, item.counterparty, item.id)
@@ -181,8 +185,9 @@ def search_contracts(
 
 def registry_summary(
     records: list[ContractRecord], today: date, *, days: int = 30,
+    started_only: bool = False,
 ) -> dict[str, Any]:
-    entries = search_contracts(records, today, days=days)
+    entries = search_contracts(records, today, days=days, started_only=started_only)
     counts = dict.fromkeys(("expired", "due", "active"), 0)
     for item in entries:
         counts[contract_status(item, today, days)] += 1

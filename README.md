@@ -48,6 +48,12 @@ vencimento atual for diferente, o comando informa as duas datas e não grava.
 A opção também funciona com `--dry-run`. Veja a
 [especificação da condição](docs/specs/002-vencimento-esperado-na-renovacao.md).
 
+Para uma consulta retrospectiva, acrescente `--only-started` a `list`,
+`export` ou `summary`. Só entram contratos cujo início é igual ou anterior à
+data de referência. Os vencidos já iniciados continuam aparecendo; o filtro
+não é uma avaliação de vigência jurídica. Veja a
+[especificação](docs/specs/003-consultar-contratos-ja-iniciados.md).
+
 ## Onde o registro fica
 
 Por padrão, os dados são gravados em:
