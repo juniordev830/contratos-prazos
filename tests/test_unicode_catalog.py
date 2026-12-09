@@ -1,0 +1,53 @@
+import json
+import os
+import subprocess
+import sys
+
+import pytest
+
+from test_cli import ROOT
+
+
+def run_cli(path, *args):
+    return subprocess.run(
+        [sys.executable, "-m", "contratos_prazos.cli", "--data", str(path), *args],
+        cwd=ROOT,
+        env={**os.environ, "PYTHONPATH": str(ROOT / "src"), "PYTHONIOENCODING": "utf-8"},
+        capture_output=True, encoding="utf-8", timeout=10,
+    )
+
+
+@pytest.mark.parametrize(("field", "label"), [
+    ("title", "título"), ("counterparty", "contraparte"), ("notes", "observações"),
+])
+def test_catalog_rejects_unpaired_unicode_before_backup_or_output(tmp_path, field, label):
+    path = tmp_path / "catalogo.json"
+    backup = tmp_path / "copia.json"
+    item = dict(id="FICTICIO", title="Título fictício", counterparty="Contraparte inventada",
+                started_on="2040-01-01", expires_on="2040-02-01", renewal_days=2)
+    item[field] = "valor-ficticio-\ud800"
+    original = json.dumps(dict(version=1, contracts=[item])).encode("ascii")
+    path.write_bytes(original)
+    for flags in (("backup", str(backup)), ("export",), ("renew", "FICTICIO")):
+        result = run_cli(path, *flags)
+        assert result.returncode == 2
+        assert not result.stdout
+        assert f"{label} contém caractere Unicode incompleto" in result.stderr
+        assert "valor-ficticio" not in result.stderr
+        assert path.read_bytes() == original
+        assert not backup.exists()
+
+
+def test_valid_unicode_survives_cli_export_and_byte_identical_backup(tmp_path):
+    path = tmp_path / "catalogo.json"
+    backup = tmp_path / "copia.json"
+    title = "Título fictício 🚲"
+    notes = "Observação\nFictícia 📚"
+    assert run_cli(path, "add", "FICTICIO", title, "Contraparte inventada",
+                   "2040-01-01", "2040-02-01", "99", "--notes", notes).returncode == 0
+    assert run_cli(path, "backup", str(backup)).returncode == 0
+    assert backup.read_bytes() == path.read_bytes()
+    exported = run_cli(backup, "export")
+    assert exported.returncode == 0
+    assert title in exported.stdout
+    assert json.dumps(notes, ensure_ascii=False)[1:-1] in exported.stdout

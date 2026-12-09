@@ -10,6 +10,13 @@ MAX_RECORDS = 3000
 _ID = re.compile(r"^[A-Za-z0-9_-]{1,50}$")
 
 
+def _check_utf8(text: str, label: str) -> None:
+    try:
+        text.encode("utf-8")
+    except UnicodeEncodeError:
+        raise ValueError(f"{label} contém caractere Unicode incompleto") from None
+
+
 def parse_date(value: str) -> date:
     if not isinstance(value, str) or not re.fullmatch(r"\d{4}-\d{2}-\d{2}", value):
         raise ValueError("data deve estar em AAAA-MM-DD")
@@ -39,6 +46,7 @@ class ContractRecord:
                 raise ValueError(f"{name} inválido")
             if any(ord(char) < 32 for char in text):
                 raise ValueError(f"{name} contém caracteres de controle")
+            _check_utf8(text, name)
         if type(self.started_on) is not date or type(self.expires_on) is not date:
             raise ValueError("datas precisam ser instâncias date")
         if self.expires_on < self.started_on:
@@ -51,6 +59,7 @@ class ContractRecord:
             raise ValueError("contagem de renovações inválida")
         if not isinstance(self.notes, str) or len(self.notes) > 1000:
             raise ValueError("observações inválidas")
+        _check_utf8(self.notes, "observações")
         object.__setattr__(self, "title", self.title.strip())
         object.__setattr__(self, "counterparty", self.counterparty.strip())
 
