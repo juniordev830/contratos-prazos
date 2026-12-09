@@ -1,0 +1,9 @@
+# Recusar texto que não pode voltar a UTF-8
+
+- Título, contraparte e observações devem ser representáveis em UTF-8.
+  Um escape JSON isolado que vire caractere incompleto não é um texto válido.
+- A validação pertence ao registro para que exportar, renovar e validar
+  backups rejeitem o mesmo catálogo, sem saída parcial ou cópia publicada.
+- O diagnóstico indica apenas o campo afetado, sem o valor; a origem não
+  muda. Acentos, caracteres suplementares e quebras de linha nas observações
+  continuam aceitos. Datas, prazos e formato JSON não mudam.
