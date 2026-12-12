@@ -164,4 +164,7 @@ def main(argv: list[str] | None = None) -> int:
 
 
 if __name__ == "__main__":
+    # A confirmação já pode vir depois de gravar o catálogo. Não confunda
+    # uma limitação da codificação do terminal com falha do comando.
+    sys.stdout.reconfigure(errors="backslashreplace")
     raise SystemExit(main())

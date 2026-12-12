@@ -48,6 +48,10 @@ vencimento atual for diferente, o comando informa as duas datas e não grava.
 A opção também funciona com `--dry-run`. Veja a
 [especificação da condição](docs/specs/002-vencimento-esperado-na-renovacao.md).
 
+Em terminais com codificação limitada, as mensagens exibem os caracteres
+não representáveis como sequências de escape. A alteração é só na exibição;
+as exportações JSON e CSV continuam em UTF-8.
+
 Para uma consulta retrospectiva, acrescente `--only-started` a `list`,
 `export` ou `summary`. Só entram contratos cujo início é igual ou anterior à
 data de referência. Os vencidos já iniciados continuam aparecendo; o filtro
