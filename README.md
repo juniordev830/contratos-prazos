@@ -67,6 +67,19 @@ na consulta, junto com os demais filtros. Datas invertidas são recusadas.
 A exportação JSON informa o intervalo quando selecionado; o CSV mantém
 as mesmas colunas. Nenhum dos três comandos altera o catálogo.
 
+Para planejar sem compartilhar detalhes dos contratos, use:
+
+```bash
+python -m contratos_prazos.cli summary --by-month-json --expires-between 2027-01-01 2027-03-31
+```
+
+A saída contém apenas mês e quantidade (por exemplo,
+`[{"month": "2027-01", "count": 2}]`). Os meses aparecem em ordem
+cronológica, sem incluir meses sem vencimentos; sem resultados, a saída é
+`[]`. A contagem usa os mesmos filtros do resumo, inclui vencimentos
+passados se estiverem na seleção e não modifica o catálogo. Sem
+`--by-month-json`, o resumo continua em texto.
+
 ## Onde o registro fica
 
 Por padrão, os dados são gravados em:

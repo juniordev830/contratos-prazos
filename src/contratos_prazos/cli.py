@@ -2,7 +2,9 @@
 from __future__ import annotations
 
 import argparse
+from collections import Counter
 from datetime import date
+import json
 from pathlib import Path
 import sys
 
@@ -65,6 +67,8 @@ def parser() -> argparse.ArgumentParser:
                          help="janela de alerta de 0 a 3650 dias (padrão: 30)")
     summary.add_argument("--as-of", default=None, metavar="AAAA-MM-DD",
                          help="data de referência reproduzível para o relatório")
+    summary.add_argument("--by-month-json", action="store_true",
+                         help="exportar somente a contagem de vencimentos por mês em JSON")
     for action in (listing, export, summary):
         action.add_argument("--only-started", action="store_true", dest="started_only",
                             help="incluir somente contratos iniciados na data de referência ou antes")
@@ -153,6 +157,16 @@ def main(argv: list[str] | None = None) -> int:
             else:
                 sys.stdout.write(report)
         elif args.command == "summary":
+            if args.by_month_json:
+                selected = search_contracts(
+                    entries, today, days=args.days, started_only=args.started_only,
+                    expires_between=expires_between,
+                )
+                counts = Counter(item.expires_on.isoformat()[:7] for item in selected)
+                print(json.dumps([
+                    {"month": month, "count": counts[month]} for month in sorted(counts)
+                ]))
+                return 0
             total = registry_summary(
                 entries, today, days=args.days, started_only=args.started_only, expires_between=expires_between,
             )
