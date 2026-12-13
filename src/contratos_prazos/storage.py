@@ -62,6 +62,8 @@ def _decode_contracts(raw: bytes) -> list[ContractRecord]:
         or not isinstance(payload.get("contracts"), list)
     ):
         raise ValueError("estrutura de armazenamento inválida")
+    if set(payload) != {"version", "contracts"}:
+        raise ValueError("campos desconhecidos no catálogo; confira a versão do arquivo")
     return validate_registry([
         ContractRecord.from_dict(item) for item in payload["contracts"]
     ])

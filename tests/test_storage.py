@@ -3,8 +3,8 @@ from datetime import date
 
 import pytest
 
-from contratos_prazos.records import ContractRecord
-from contratos_prazos.storage import load_contracts, save_contracts
+from contratos_prazos.records import ContractRecord, renew_contract
+from contratos_prazos.storage import load_contracts, save_contracts, update_contracts
 
 
 def example():
@@ -62,3 +62,18 @@ def test_rejects_invalid_contract_in_json(tmp_path):
     file.write_text(json.dumps(document), encoding="utf-8")
     with pytest.raises(ValueError):
         load_contracts(file)
+
+
+def test_refuses_unknown_catalog_fields_without_replacing_original(tmp_path):
+    file = tmp_path / "contracts.json"
+    original = json.dumps({
+        "version": 1,
+        "contracts": [example().to_dict()],
+        "metadata": {"origem": "migração fictícia"},
+    }, ensure_ascii=False).encode("utf-8")
+    file.write_bytes(original)
+
+    with pytest.raises(ValueError, match="campos desconhecidos no catálogo"):
+        update_contracts(lambda entries: renew_contract(entries, "first"), file)
+
+    assert file.read_bytes() == original
