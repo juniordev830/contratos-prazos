@@ -164,7 +164,7 @@ def contract_status(item: ContractRecord, today: date, days: int = 30) -> str:
 def search_contracts(
     records: list[ContractRecord], today: date, *,
     status: str = "all", query: str = "", days: int = 30,
-    started_only: bool = False,
+    started_only: bool = False, expires_between: tuple[date, date] | None = None,
 ) -> list[ContractRecord]:
     if status not in ("all", "expired", "due", "active"):
         raise ValueError("status inválido")
@@ -177,11 +177,18 @@ def search_contracts(
         raise ValueError("janela de alerta fora do limite")
     if type(started_only) is not bool:
         raise ValueError("filtro de início precisa ser booleano")
+    if expires_between is not None:
+        if (not isinstance(expires_between, tuple) or len(expires_between) != 2
+                or any(type(bound) is not date for bound in expires_between)):
+            raise ValueError("intervalo de vencimentos deve conter duas datas")
+        if expires_between[0] > expires_between[1]:
+            raise ValueError("vencimento inicial posterior ao final")
     words = query.casefold().strip()
     return sorted(
         (
             item for item in validate_registry(records)
             if (not started_only or item.started_on <= today)
+            and (expires_between is None or expires_between[0] <= item.expires_on <= expires_between[1])
             and (status == "all" or contract_status(item, today, days) == status)
             and (not words or any(
                 words in value.casefold()
@@ -194,9 +201,11 @@ def search_contracts(
 
 def registry_summary(
     records: list[ContractRecord], today: date, *, days: int = 30,
-    started_only: bool = False,
+    started_only: bool = False, expires_between: tuple[date, date] | None = None,
 ) -> dict[str, Any]:
-    entries = search_contracts(records, today, days=days, started_only=started_only)
+    entries = search_contracts(
+        records, today, days=days, started_only=started_only, expires_between=expires_between,
+    )
     counts = dict.fromkeys(("expired", "due", "active"), 0)
     for item in entries:
         counts[contract_status(item, today, days)] += 1

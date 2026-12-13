@@ -58,6 +58,15 @@ data de referência. Os vencidos já iniciados continuam aparecendo; o filtro
 não é uma avaliação de vigência jurídica. Veja a
 [especificação](docs/specs/003-consultar-contratos-ja-iniciados.md).
 
+Para planejar por mês ou trimestre, use `--expires-between INÍCIO FIM` em
+`list`, `export` ou `summary`, com datas em `AAAA-MM-DD` e os dois dias
+incluídos. Por exemplo, `list --expires-between 2027-01-01 2027-01-31` só
+mostra vencimentos em janeiro. A situação continua sendo calculada com
+`--as-of` e `--days`; o intervalo apenas restringe quais contratos entram
+na consulta, junto com os demais filtros. Datas invertidas são recusadas.
+A exportação JSON informa o intervalo quando selecionado; o CSV mantém
+as mesmas colunas. Nenhum dos três comandos altera o catálogo.
+
 ## Onde o registro fica
 
 Por padrão, os dados são gravados em:

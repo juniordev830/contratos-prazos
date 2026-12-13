@@ -68,6 +68,8 @@ def parser() -> argparse.ArgumentParser:
     for action in (listing, export, summary):
         action.add_argument("--only-started", action="store_true", dest="started_only",
                             help="incluir somente contratos iniciados na data de referência ou antes")
+        action.add_argument("--expires-between", nargs=2, type=parse_date,
+                            metavar=("INÍCIO", "FIM"), help="intervalo inclusivo de vencimentos (AAAA-MM-DD)")
     return root
 
 
@@ -84,6 +86,8 @@ def main(argv: list[str] | None = None) -> int:
         read_only = args.command in ("list", "summary", "export") or (
             args.command == "renew" and args.dry_run
         )
+        period = getattr(args, "expires_between", None)
+        expires_between = (period[0], period[1]) if period is not None else None
         entries = load_contracts(args.data) if read_only else []
         if args.command == "add":
             item = ContractRecord(
@@ -125,7 +129,7 @@ def main(argv: list[str] | None = None) -> int:
         elif args.command == "list":
             selected = search_contracts(
                 entries, today, status=args.status, query=args.query, days=args.days,
-                started_only=args.started_only,
+                started_only=args.started_only, expires_between=expires_between,
             )
             if not selected:
                 print("Nenhum contrato encontrado.")
@@ -139,7 +143,7 @@ def main(argv: list[str] | None = None) -> int:
         elif args.command == "export":
             report = export_contracts(entries, today, format=args.format,
                                       status=args.status, query=args.query, days=args.days,
-                                      started_only=args.started_only)
+                                      started_only=args.started_only, expires_between=expires_between)
             output = getattr(sys.stdout, "buffer", None)
             if output is not None:
                 # Machine-readable exports use UTF-8 regardless of the console.
@@ -149,7 +153,9 @@ def main(argv: list[str] | None = None) -> int:
             else:
                 sys.stdout.write(report)
         elif args.command == "summary":
-            total = registry_summary(entries, today, days=args.days, started_only=args.started_only)
+            total = registry_summary(
+                entries, today, days=args.days, started_only=args.started_only, expires_between=expires_between,
+            )
             print(f"Contratos: {total['total']}")
             print(f"Ativos: {total['active']}")
             print(f"A vencer: {total['due']}")
