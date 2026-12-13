@@ -62,3 +62,43 @@ def test_inverted_window_fails_even_with_empty_catalog(tmp_path):
     assert not path.exists()
     with pytest.raises(ValueError, match="vencimento inicial"):
         search_contracts([], date(2027, 1, 1), expires_between=(date(2027, 1, 31), date(2027, 1, 1)))
+
+
+def test_monthly_summary_uses_the_same_filters_without_exposing_details(tmp_path):
+    path = tmp_path / "contracts.json"
+    for contract_id, start, expiration in (
+        ("late", "2026-10-01", "2027-02-01"),
+        ("not-started", "2027-01-03", "2027-01-20"),
+        ("outside", "2026-10-01", "2026-12-31"),
+        ("end", "2026-10-01", "2027-01-31"),
+        ("start", "2026-10-01", "2027-01-01"),
+    ):
+        result = _cli(path, "add", contract_id, "Private Title", "Private Counterparty", start, expiration, "54321")
+        assert result.returncode == 0, result.stderr
+    original = path.read_bytes()
+    filters = ["--as-of", "2027-01-02", "--only-started", "--expires-between", "2027-01-01", "2027-02-01"]
+    report = _cli(path, "summary", "--by-month-json", *filters)
+    assert report.returncode == 0, report.stderr
+    assert json.loads(report.stdout) == [
+        {"month": "2027-01", "count": 2},
+        {"month": "2027-02", "count": 1},
+    ]
+    ordinary = _cli(path, "summary", *filters)
+    assert ordinary.returncode == 0 and ordinary.stdout.startswith("Contratos: 3\n")
+    assert path.read_bytes() == original
+
+
+def test_monthly_summary_empty_catalog_and_invalid_filters(tmp_path):
+    path = tmp_path / "missing.json"
+    empty = _cli(path, "summary", "--by-month-json")
+    assert empty.returncode == 0 and json.loads(empty.stdout) == []
+    for options in (
+        ("--days", "3651"),
+        ("--as-of", "2027-02-29"),
+        ("--expires-between", "2027-02-01", "2027-01-01"),
+    ):
+        result = _cli(path, "summary", "--by-month-json", *options)
+        assert result.returncode == 2 and not result.stdout and result.stderr
+    result = _cli(path, "list", "--by-month-json")
+    assert result.returncode == 2 and not result.stdout
+    assert not path.exists()
