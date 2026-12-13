@@ -84,6 +84,10 @@ GX_CONTRACTS_FILE=/tmp/contratos-demo.json python -m contratos_prazos.cli list
 
 Evite publicar arquivos JSON reais no GitHub: podem conter dados confidenciais de empresas ou clientes. O programa não criptografa os dados nem mantém backup automático.
 
+O formato do catálogo aceita apenas `version` e `contracts` na raiz.
+Se houver campos adicionais, o programa recusa o arquivo sem regravá-lo,
+para não apagar informações de outra ferramenta silenciosamente.
+
 Para criar um backup manual, use um destino novo em pasta privada já existente.
 O comando valida o catálogo e copia seus bytes sem escrever na origem nem
 substituir o destino. Consulte a cópia com `--data`, sem restaurá-la sobre
