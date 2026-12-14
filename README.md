@@ -107,6 +107,12 @@ O formato do catálogo aceita apenas `version` e `contracts` na raiz.
 Se houver campos adicionais, o programa recusa o arquivo sem regravá-lo,
 para não apagar informações de outra ferramenta silenciosamente.
 
+Para verificar um catálogo ou backup existente antes de usá-lo, execute
+`python -m contratos_prazos.cli --data copia.json validate`. O comando
+confere formato e registros sem gravar ou copiar o arquivo, exibe só a
+quantidade de contratos e retorna código 2 se o arquivo estiver ausente
+ou inválido. Um catálogo válido com zero contratos passa normalmente.
+
 Para criar um backup manual, use um destino novo em pasta privada já existente.
 O comando valida o catálogo e copia seus bytes sem escrever na origem nem
 substituir o destino. Consulte a cópia com `--data`, sem restaurá-la sobre

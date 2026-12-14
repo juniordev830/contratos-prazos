@@ -78,6 +78,12 @@ def load_contracts(path: Path | None = None) -> list[ContractRecord]:
     return _decode_contracts(raw)
 
 
+def validate_catalog_file(path: Path | None = None) -> int:
+    """Validate an existing catalog without writing, returning its record count."""
+    source = path if path is not None else default_path()
+    return len(_decode_contracts(_read_catalog_bytes(source)))
+
+
 def backup_contracts(destination: Path, path: Path | None = None) -> int:
     """Publish an exact, validated copy without replacing an existing file."""
     source = path if path is not None else default_path()
