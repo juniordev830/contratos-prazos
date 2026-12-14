@@ -102,3 +102,25 @@ def test_monthly_summary_empty_catalog_and_invalid_filters(tmp_path):
     result = _cli(path, "list", "--by-month-json")
     assert result.returncode == 2 and not result.stdout
     assert not path.exists()
+
+
+@pytest.mark.parametrize("query", ["ATENÇÃO", "ATENC\u0327A\u0303O", "CAFÉ", "cafe\u0301"])
+def test_search_matches_equivalent_unicode_without_rewriting_storage(tmp_path, query):
+    path = tmp_path / "contracts.json"
+    for contract_id, title, counterparty in (
+        ("accented", "Atenção", "Cafe\u0301 Ltda."),
+        ("unaccented", "Atencao", "Cafe Ltda."),
+    ):
+        result = _cli(path, "add", contract_id, title, counterparty, "2026-01-01", "2027-01-01", "1")
+        assert result.returncode == 0, result.stderr
+    original = path.read_bytes()
+    options = ["--query", query, "--as-of", "2027-01-01", "--status", "due"]
+    listing = _cli(path, "list", *options)
+    assert listing.returncode == 0, listing.stderr
+    assert [line.split(" | ")[0] for line in listing.stdout.splitlines()] == ["accented"]
+
+    report = _cli(path, "export", *options)
+    assert report.returncode == 0, report.stderr
+    records = json.loads(report.stdout)["contracts"]
+    assert [(item["id"], item["counterparty"]) for item in records] == [("accented", "Cafe\u0301 Ltda.")]
+    assert path.read_bytes() == original
