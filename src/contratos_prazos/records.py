@@ -5,6 +5,7 @@ from dataclasses import dataclass, replace
 from datetime import date, timedelta
 import re
 from typing import Mapping, Any
+from unicodedata import normalize
 
 MAX_RECORDS = 3000
 _ID = re.compile(r"^[A-Za-z0-9_-]{1,50}$")
@@ -161,6 +162,11 @@ def contract_status(item: ContractRecord, today: date, days: int = 30) -> str:
     return "expired" if remaining < 0 else "due" if remaining <= days else "active"
 
 
+def _search_key(text: str) -> str:
+    # Normalize before and after folding; never rewrite original contract fields.
+    return normalize("NFC", normalize("NFD", text).casefold())
+
+
 def search_contracts(
     records: list[ContractRecord], today: date, *,
     status: str = "all", query: str = "", days: int = 30,
@@ -183,7 +189,7 @@ def search_contracts(
             raise ValueError("intervalo de vencimentos deve conter duas datas")
         if expires_between[0] > expires_between[1]:
             raise ValueError("vencimento inicial posterior ao final")
-    words = query.casefold().strip()
+    words = _search_key(query.strip())
     return sorted(
         (
             item for item in validate_registry(records)
@@ -191,7 +197,7 @@ def search_contracts(
             and (expires_between is None or expires_between[0] <= item.expires_on <= expires_between[1])
             and (status == "all" or contract_status(item, today, days) == status)
             and (not words or any(
-                words in value.casefold()
+                words in _search_key(value)
                 for value in (item.title, item.counterparty, item.id)
             ))
         ),
