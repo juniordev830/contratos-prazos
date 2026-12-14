@@ -82,6 +82,9 @@ cronológica, sem incluir meses sem vencimentos; sem resultados, a saída é
 `[]`. A contagem usa os mesmos filtros do resumo, inclui vencimentos
 passados se estiverem na seleção e não modifica o catálogo. Sem
 `--by-month-json`, o resumo continua em texto.
+Nos dois modos, `summary --query suporte` restringe a agregação aos contratos
+que correspondem ao mesmo filtro de título, contraparte ou ID de `list` e
+`export`. O filtro pode ser combinado com o intervalo de vencimento.
 
 ## Onde o registro fica
 

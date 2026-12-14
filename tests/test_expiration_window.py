@@ -124,3 +124,31 @@ def test_search_matches_equivalent_unicode_without_rewriting_storage(tmp_path, q
     records = json.loads(report.stdout)["contracts"]
     assert [(item["id"], item["counterparty"]) for item in records] == [("accented", "Cafe\u0301 Ltda.")]
     assert path.read_bytes() == original
+
+
+def test_summary_query_matches_list_and_keeps_monthly_output_private(tmp_path):
+    path = tmp_path / "contracts.json"
+    for contract_id, title, counterparty, expiration, cents in [
+        ("one", "Manutenção fictícia", "Empresa A", "2027-01-07", "120"),
+        ("two", "Suporte fictício", "MANUTENÇÃO B", "2027-02-10", "300"),
+        ("other", "Outro serviço", "Empresa C", "2027-01-12", "900"),
+    ]:
+        result = _cli(path, "add", contract_id, title, counterparty, "2026-12-01", expiration, cents)
+        assert result.returncode == 0, result.stderr
+    original = path.read_bytes()
+    filters = ("--query", "MANUTENC\u0327A\u0303O", "--as-of", "2027-01-01",
+               "--expires-between", "2027-01-01", "2027-02-01")
+    listing = _cli(path, "list", *filters)
+    assert listing.returncode == 0 and listing.stdout.startswith("one |")
+    assert len(listing.stdout.splitlines()) == 1
+    summary = _cli(path, "summary", *filters)
+    assert summary.returncode == 0, summary.stderr
+    assert "Contratos: 1" in summary.stdout and "Total em centavos: 120" in summary.stdout
+    monthly = _cli(path, "summary", "--by-month-json", *filters)
+    assert monthly.returncode == 0, monthly.stderr
+    assert json.loads(monthly.stdout) == [{"month": "2027-01", "count": 1}]
+    empty = _cli(path, "summary", "--by-month-json", "--query", "inexistente")
+    assert empty.returncode == 0 and json.loads(empty.stdout) == []
+    invalid = _cli(path, "summary", "--query", "x" * 121)
+    assert invalid.returncode == 2 and not invalid.stdout and "busca inválida" in invalid.stderr
+    assert path.read_bytes() == original
