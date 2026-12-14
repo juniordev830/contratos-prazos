@@ -152,3 +152,29 @@ def test_summary_query_matches_list_and_keeps_monthly_output_private(tmp_path):
     invalid = _cli(path, "summary", "--query", "x" * 121)
     assert invalid.returncode == 2 and not invalid.stdout and "busca inválida" in invalid.stderr
     assert path.read_bytes() == original
+
+
+def test_validate_reports_only_count_and_distinguishes_missing_from_empty(tmp_path):
+    path = tmp_path / "contracts.json"
+    missing = _cli(path, "validate")
+    assert missing.returncode == 2 and not missing.stdout and missing.stderr
+    assert not path.exists()
+
+    valid_empty = b'{ "version": 1, "contracts": [] }\n'
+    path.write_bytes(valid_empty)
+    checked = _cli(path, "validate")
+    assert checked.returncode == 0 and checked.stdout == "Catálogo válido (contratos: 0)\n"
+    assert path.read_bytes() == valid_empty
+
+    created = _cli(path, "add", "DEMO", "Título fictício", "Contraparte fictícia", "2026-01-01", "2027-01-01", "100")
+    assert created.returncode == 0, created.stderr
+    before = path.read_bytes()
+    checked = _cli(path, "validate")
+    assert checked.returncode == 0 and checked.stdout == "Catálogo válido (contratos: 1)\n"
+    assert checked.stderr == "" and path.read_bytes() == before
+
+    damaged = b'{"version":1,"contracts":[],"notes":"do not discard"}'
+    path.write_bytes(damaged)
+    bad = _cli(path, "validate")
+    assert bad.returncode == 2 and not bad.stdout and "campos desconhecidos" in bad.stderr
+    assert path.read_bytes() == damaged
