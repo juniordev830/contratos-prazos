@@ -63,6 +63,7 @@ def parser() -> argparse.ArgumentParser:
     remove.add_argument("id")
 
     summary = actions.add_parser("summary", help="relatório consolidado")
+    summary.add_argument("--query", default="", help="filtrar por título, contraparte ou ID")
     summary.add_argument("--days", type=int, default=30,
                          help="janela de alerta de 0 a 3650 dias (padrão: 30)")
     summary.add_argument("--as-of", default=None, metavar="AAAA-MM-DD",
@@ -159,7 +160,7 @@ def main(argv: list[str] | None = None) -> int:
         elif args.command == "summary":
             if args.by_month_json:
                 selected = search_contracts(
-                    entries, today, days=args.days, started_only=args.started_only,
+                    entries, today, days=args.days, query=args.query, started_only=args.started_only,
                     expires_between=expires_between,
                 )
                 counts = Counter(item.expires_on.isoformat()[:7] for item in selected)
@@ -168,7 +169,7 @@ def main(argv: list[str] | None = None) -> int:
                 ]))
                 return 0
             total = registry_summary(
-                entries, today, days=args.days, started_only=args.started_only, expires_between=expires_between,
+                entries, today, days=args.days, query=args.query, started_only=args.started_only, expires_between=expires_between,
             )
             print(f"Contratos: {total['total']}")
             print(f"Ativos: {total['active']}")

@@ -206,11 +206,11 @@ def search_contracts(
 
 
 def registry_summary(
-    records: list[ContractRecord], today: date, *, days: int = 30,
+    records: list[ContractRecord], today: date, *, days: int = 30, query: str = "",
     started_only: bool = False, expires_between: tuple[date, date] | None = None,
 ) -> dict[str, Any]:
     entries = search_contracts(
-        records, today, days=days, started_only=started_only, expires_between=expires_between,
+        records, today, days=days, query=query, started_only=started_only, expires_between=expires_between,
     )
     counts = dict.fromkeys(("expired", "due", "active"), 0)
     for item in entries:
