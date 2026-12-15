@@ -38,6 +38,8 @@ def parser() -> argparse.ArgumentParser:
     listing.add_argument("--status", choices=("all", "expired", "due", "active"), default="all")
     listing.add_argument("--days", type=int, default=30)
     listing.add_argument("--query", default="")
+    listing.add_argument("--sort-by", choices=("expiration", "amount-desc"), default="expiration",
+                         help="ordenar por vencimento ou do maior para o menor valor")
     listing.add_argument("--as-of", default=None, metavar="AAAA-MM-DD",
                          help="data de referência reproduzível para a consulta")
 
@@ -151,6 +153,8 @@ def main(argv: list[str] | None = None) -> int:
                 entries, today, status=args.status, query=args.query, days=args.days,
                 started_only=args.started_only, expires_between=expires_between,
             )
+            if args.sort_by == "amount-desc":
+                selected = sorted(selected, key=lambda item: item.amount_cents, reverse=True)
             if not selected:
                 print("Nenhum contrato encontrado.")
             for item in selected:
