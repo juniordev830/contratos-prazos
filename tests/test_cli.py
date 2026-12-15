@@ -184,3 +184,26 @@ def test_remove_can_require_last_seen_expiration(tmp_path):
     current = run_cli(path, "remove", "demo1", "--if-expires-on", "2027-01-31")
     assert current.returncode == 0, current.stderr
     assert "demo1" in current.stdout and b"demo1" not in path.read_bytes()
+
+
+def test_list_can_prioritize_largest_contracts_after_date_filter(tmp_path):
+    path = tmp_path / "contracts.json"
+    for ident, expiry, amount in [
+        ("small", "2027-01-01", "100"), ("later", "2027-01-15", "2000"),
+        ("earlier", "2027-01-05", "2000"), ("outside", "2027-02-01", "9000"),
+    ]:
+        result = run_cli(path, "add", ident, "Contrato", "Empresa",
+                         "2026-01-01", expiry, amount)
+        assert result.returncode == 0, result.stderr
+    original = path.read_bytes()
+    flags = ("list", "--expires-between", "2027-01-01", "2027-01-31")
+    default = run_cli(path, *flags)
+    assert [line.split(" | ")[0] for line in default.stdout.splitlines()] == [
+        "small", "earlier", "later",
+    ]
+    ranked = run_cli(path, *flags, "--sort-by", "amount-desc")
+    assert ranked.returncode == 0, ranked.stderr
+    assert [line.split(" | ")[0] for line in ranked.stdout.splitlines()] == [
+        "earlier", "later", "small",
+    ]
+    assert path.read_bytes() == original
