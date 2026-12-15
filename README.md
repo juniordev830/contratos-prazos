@@ -26,19 +26,26 @@ pytest -q
 
 ## Exemplo de uso no terminal
 
-Com dados **fictícios**:
+Com dados **fictícios**, use um catálogo novo em uma pasta temporária para
+não tocar nos contratos da sua conta. Em um terminal Bash (Linux, macOS ou
+Git Bash):
 
 ```bash
-python -m contratos_prazos.cli add DEMO-001 "Contrato de suporte" "Empresa Fictícia" 2026-11-01 2027-11-01 120000 --renewal-days 30
-python -m contratos_prazos.cli list
-python -m contratos_prazos.cli list --status due --days 90
-python -m contratos_prazos.cli list --query suporte
-python -m contratos_prazos.cli list --status due --as-of 2026-11-11
-python -m contratos_prazos.cli summary --as-of 2026-11-11 --days 90
-python -m contratos_prazos.cli renew DEMO-001 --dry-run
-python -m contratos_prazos.cli renew DEMO-001
-python -m contratos_prazos.cli remove DEMO-001
+demo_dir="$(mktemp -d)"
+demo_db="$demo_dir/contratos.json"
+python -m contratos_prazos.cli --data "$demo_db" add DEMO-001 "Contrato de suporte" "Empresa Fictícia" 2026-11-01 2027-11-01 120000 --renewal-days 30
+python -m contratos_prazos.cli --data "$demo_db" list --status due --days 90 --as-of 2027-10-01
+python -m contratos_prazos.cli --data "$demo_db" summary --as-of 2027-10-01 --days 90
+python -m contratos_prazos.cli --data "$demo_db" renew DEMO-001 --dry-run
+python -m contratos_prazos.cli --data "$demo_db" renew DEMO-001 --if-expires-on 2027-11-01
+python -m contratos_prazos.cli --data "$demo_db" remove DEMO-001 --if-expires-on 2027-12-01
 ```
+
+A consulta lista `DEMO-001` e o resumo mostra `A vencer: 1`. A prévia indica
+`2027-12-01`; a renovação seguinte confirma essa data, e o último comando
+remove somente o registro fictício do catálogo de teste. Em outro terminal,
+crie uma pasta temporária nova e substitua `"$demo_db"` pelo caminho
+completo de um novo arquivo `contratos.json` dentro dela.
 
 Para excluir somente se o vencimento não mudou desde sua consulta, use
 `remove ID --if-expires-on AAAA-MM-DD`. Se a data atual for diferente,
