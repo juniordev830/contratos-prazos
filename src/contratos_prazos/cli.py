@@ -42,6 +42,7 @@ def parser() -> argparse.ArgumentParser:
                          help="data de referência reproduzível para a consulta")
 
     export = actions.add_parser("export", help="exportar consulta sem modificar o registro")
+    export.add_argument("--omit-notes", action="store_true", help="omitir anotações do relatório")
     export.add_argument("--format", choices=("json", "csv"), default="json")
     export.add_argument("--status", choices=("all", "expired", "due", "active"), default="all")
     export.add_argument("--days", type=int, default=30)
@@ -153,7 +154,8 @@ def main(argv: list[str] | None = None) -> int:
         elif args.command == "export":
             report = export_contracts(entries, today, format=args.format,
                                       status=args.status, query=args.query, days=args.days,
-                                      started_only=args.started_only, expires_between=expires_between)
+                                      started_only=args.started_only, expires_between=expires_between,
+                                      omit_notes=args.omit_notes)
             output = getattr(sys.stdout, "buffer", None)
             if output is not None:
                 # Machine-readable exports use UTF-8 regardless of the console.
