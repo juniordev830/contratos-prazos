@@ -10,7 +10,7 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def run_cli(data_path, *args):
+def run_cli(data_path, *args, encoding=None):
     return subprocess.run(
         [
             sys.executable, "-m", "contratos_prazos.cli",
@@ -20,6 +20,7 @@ def run_cli(data_path, *args):
         env={**os.environ, "PYTHONPATH": str(ROOT / "src")},
         capture_output=True,
         text=True,
+        encoding=encoding,
         timeout=10,
     )
 
@@ -141,8 +142,8 @@ def test_export_without_notes_preserves_filters_and_catalog(tmp_path):
     original = path.read_bytes()
     filters = ["--as-of", "2026-12-25", "--status", "due"]
     for format in ("json", "csv"):
-        full = run_cli(path, "export", "--format", format, *filters)
-        reduced = run_cli(path, "export", "--format", format, *filters, "--omit-notes")
+        full = run_cli(path, "export", "--format", format, *filters, encoding="utf-8")
+        reduced = run_cli(path, "export", "--format", format, *filters, "--omit-notes", encoding="utf-8")
         assert full.returncode == reduced.returncode == 0, reduced.stderr
         assert "Anotação reservada" in full.stdout
         assert "Anotação reservada" not in reduced.stdout
