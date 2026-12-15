@@ -73,7 +73,10 @@ def parser() -> argparse.ArgumentParser:
                          help="janela de alerta de 0 a 3650 dias (padrão: 30)")
     summary.add_argument("--as-of", default=None, metavar="AAAA-MM-DD",
                          help="data de referência reproduzível para o relatório")
-    summary.add_argument("--by-month-json", action="store_true",
+    summary_format = summary.add_mutually_exclusive_group()
+    summary_format.add_argument("--json", action="store_true",
+                                help="exportar apenas o resumo consolidado em JSON")
+    summary_format.add_argument("--by-month-json", action="store_true",
                          help="exportar somente a contagem de vencimentos por mês em JSON")
     for action in (listing, export, summary):
         action.add_argument("--only-started", action="store_true", dest="started_only",
@@ -184,6 +187,9 @@ def main(argv: list[str] | None = None) -> int:
             total = registry_summary(
                 entries, today, days=args.days, query=args.query, started_only=args.started_only, expires_between=expires_between,
             )
+            if args.json:
+                print(json.dumps(total))
+                return 0
             print(f"Contratos: {total['total']}")
             print(f"Ativos: {total['active']}")
             print(f"A vencer: {total['due']}")
