@@ -158,3 +158,29 @@ def test_export_without_notes_preserves_filters_and_catalog(tmp_path):
             assert "notes" not in rows.fieldnames
             assert list(rows) == expected
     assert path.read_bytes() == original
+
+
+def test_remove_can_require_last_seen_expiration(tmp_path):
+    path = tmp_path / "contracts.json"
+    created = run_cli(
+        path, "add", "demo1", "Contrato fictício", "Empresa X",
+        "2026-01-01", "2027-01-01", "125000", "--renewal-days", "30",
+    )
+    assert created.returncode == 0, created.stderr
+    renewed = run_cli(path, "renew", "demo1")
+    assert renewed.returncode == 0, renewed.stderr
+    original = path.read_bytes()
+
+    stale = run_cli(path, "remove", "demo1", "--if-expires-on", "2027-01-01")
+    assert stale.returncode == 2
+    assert stale.stdout == ""
+    assert "2027-01-31" in stale.stderr and "antes de excluir" in stale.stderr
+    assert path.read_bytes() == original
+    invalid = run_cli(path, "remove", "demo1", "--if-expires-on", "2027-02-30")
+    assert invalid.returncode == 2
+    assert invalid.stdout == ""
+    assert path.read_bytes() == original
+
+    current = run_cli(path, "remove", "demo1", "--if-expires-on", "2027-01-31")
+    assert current.returncode == 0, current.stderr
+    assert "demo1" in current.stdout and b"demo1" not in path.read_bytes()

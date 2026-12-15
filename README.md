@@ -40,6 +40,11 @@ python -m contratos_prazos.cli renew DEMO-001
 python -m contratos_prazos.cli remove DEMO-001
 ```
 
+Para excluir somente se o vencimento não mudou desde sua consulta, use
+`remove ID --if-expires-on AAAA-MM-DD`. Se a data atual for diferente,
+o comando recusa a exclusão sem gravar alterações. Sem a opção, a exclusão
+continua funcionando como antes.
+
 A busca em `list` e `export` ignora maiúsculas e minúsculas e trata como iguais as formas Unicode equivalentes do mesmo acento, sem remover acentos nem alterar os dados salvos.
 
 

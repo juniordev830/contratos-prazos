@@ -117,10 +117,27 @@ def add_contract(records: list[ContractRecord], new: ContractRecord) -> list[Con
     return validate_registry([*existing, new])
 
 
-def remove_contract(records: list[ContractRecord], contract_id: str) -> list[ContractRecord]:
+def _check_expected_expiration(
+    target: ContractRecord, expected_expiration: date | None, action: str,
+) -> None:
+    if expected_expiration is not None:
+        if type(expected_expiration) is not date:
+            raise ValueError("vencimento esperado deve ser uma data")
+        if target.expires_on != expected_expiration:
+            raise ValueError(
+                f"vencimento esperado {expected_expiration}, mas o atual é {target.expires_on}; "
+                f"confira o contrato antes de {action}"
+            )
+
+
+def remove_contract(
+    records: list[ContractRecord], contract_id: str, *, expected_expiration: date | None = None,
+) -> list[ContractRecord]:
     existing = validate_registry(records)
-    if not any(item.id == contract_id for item in existing):
+    target = next((item for item in existing if item.id == contract_id), None)
+    if target is None:
         raise KeyError("contrato não encontrado: " + contract_id)
+    _check_expected_expiration(target, expected_expiration, "excluir")
     return [item for item in existing if item.id != contract_id]
 
 
@@ -132,14 +149,7 @@ def renew_contract(
     target = next((item for item in existing if item.id == contract_id), None)
     if target is None:
         raise KeyError("contrato não encontrado: " + contract_id)
-    if expected_expiration is not None:
-        if type(expected_expiration) is not date:
-            raise ValueError("vencimento esperado deve ser uma data")
-        if target.expires_on != expected_expiration:
-            raise ValueError(
-                f"vencimento esperado {expected_expiration}, mas o atual é {target.expires_on}; "
-                "confira o contrato antes de renovar"
-            )
+    _check_expected_expiration(target, expected_expiration, "renovar")
     renewal_days = target.renewal_days if days is None else days
     if type(renewal_days) is not int or not 1 <= renewal_days <= 3650:
         raise ValueError("renovação precisa de 1 a 3650 dias")

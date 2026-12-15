@@ -64,6 +64,8 @@ def parser() -> argparse.ArgumentParser:
 
     remove = actions.add_parser("remove", help="excluir um contrato")
     remove.add_argument("id")
+    remove.add_argument("--if-expires-on", metavar="AAAA-MM-DD",
+                        help="excluir apenas se o vencimento atual ainda for esta data")
 
     summary = actions.add_parser("summary", help="relatório consolidado")
     summary.add_argument("--query", default="", help="filtrar por título, contraparte ou ID")
@@ -135,7 +137,11 @@ def main(argv: list[str] | None = None) -> int:
             else:
                 print(f"Renovação registrada: {item.id}; novo vencimento {item.expires_on}")
         elif args.command == "remove":
-            update_contracts(lambda entries: remove_contract(entries, args.id), args.data)
+            expected = parse_date(args.if_expires_on) if args.if_expires_on is not None else None
+            update_contracts(
+                lambda entries: remove_contract(entries, args.id, expected_expiration=expected),
+                args.data,
+            )
             print(f"Contrato excluído: {args.id}")
         elif args.command == "list":
             selected = search_contracts(
