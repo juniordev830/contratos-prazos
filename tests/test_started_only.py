@@ -58,6 +58,22 @@ def test_cli_can_exclude_contracts_not_started_at_reference_date(tmp_path):
         "Renovações registradas: 1", "Próximo vencimento: 2040-01-31",
         "Total em centavos: 60",
     ]
+    aggregate = run_cli(path, "summary", *filters, "--json", "--query", "grupo")
+    assert aggregate.returncode == 0, aggregate.stderr
+    assert json.loads(aggregate.stdout) == {
+        "total": 3, "active": 1, "due": 1, "expired": 1, "renewals": 1,
+        "next_expiration": "2040-01-31", "amount_cents": 60,
+    }
+    empty = run_cli(path, "summary", *filters, "--json", "--query", "sem correspondência")
+    assert empty.returncode == 0, empty.stderr
+    assert json.loads(empty.stdout) == {
+        "total": 0, "active": 0, "due": 0, "expired": 0, "renewals": 0,
+        "next_expiration": None, "amount_cents": 0,
+    }
+    incompatible = run_cli(path, "summary", "--json", "--by-month-json")
+    assert incompatible.returncode == 2
+    assert not incompatible.stdout
+    assert "--by-month-json" in incompatible.stderr
     assert path.read_bytes() == original
     assert list(tmp_path.iterdir()) == [path]
 
