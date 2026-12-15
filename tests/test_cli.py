@@ -1,3 +1,6 @@
+import csv
+import io
+import json
 import os
 from pathlib import Path
 import subprocess
@@ -126,3 +129,31 @@ def test_cli_summary_uses_explicit_alert_window_without_writing(tmp_path):
     assert invalid.returncode == 2
     assert "janela de alerta" in invalid.stderr
     assert not missing.exists()
+
+
+def test_export_without_notes_preserves_filters_and_catalog(tmp_path):
+    path = tmp_path / "contracts.json"
+    added = run_cli(
+        path, "add", "demo1", "Contrato de teste", "Empresa X",
+        "2026-01-01", "2027-01-01", "125000", "--notes", "Anotação reservada",
+    )
+    assert added.returncode == 0, added.stderr
+    original = path.read_bytes()
+    filters = ["--as-of", "2026-12-25", "--status", "due"]
+    for format in ("json", "csv"):
+        full = run_cli(path, "export", "--format", format, *filters)
+        reduced = run_cli(path, "export", "--format", format, *filters, "--omit-notes")
+        assert full.returncode == reduced.returncode == 0, reduced.stderr
+        assert "Anotação reservada" in full.stdout
+        assert "Anotação reservada" not in reduced.stdout
+        if format == "json":
+            expected = json.loads(full.stdout)
+            del expected["contracts"][0]["notes"]
+            assert json.loads(reduced.stdout) == expected
+        else:
+            expected = list(csv.DictReader(io.StringIO(full.stdout), delimiter=";"))
+            del expected[0]["notes"]
+            rows = csv.DictReader(io.StringIO(reduced.stdout), delimiter=";")
+            assert "notes" not in rows.fieldnames
+            assert list(rows) == expected
+    assert path.read_bytes() == original
