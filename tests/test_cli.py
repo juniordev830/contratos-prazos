@@ -160,6 +160,28 @@ def test_export_without_notes_preserves_filters_and_catalog(tmp_path):
     assert path.read_bytes() == original
 
 
+def test_export_can_filter_by_counterparty_without_showing_it(tmp_path):
+    path = tmp_path / "contracts.json"
+    added = run_cli(path, "add", "demo1", "Contrato de teste", "Fornecedor fictício",
+                    "2026-01-01", "2027-01-01", "125000", "--notes", "Texto reservado")
+    assert added.returncode == 0, added.stderr
+    source = path.read_bytes()
+    for format in ("json", "csv"):
+        report = run_cli(path, "export", "--format", format, "--query", "Fornecedor fictício",
+                         "--omit-counterparty", "--omit-notes", encoding="utf-8")
+        assert report.returncode == 0, report.stderr
+        if format == "json":
+            rows = json.loads(report.stdout)["contracts"]
+        else:
+            reader = csv.DictReader(io.StringIO(report.stdout), delimiter=";")
+            assert "counterparty" not in reader.fieldnames
+            rows = list(reader)
+        assert len(rows) == 1 and rows[0]["id"] == "demo1"
+        assert "counterparty" not in rows[0] and "notes" not in rows[0]
+        assert "Fornecedor fictício" not in report.stdout and "Texto reservado" not in report.stdout
+    assert path.read_bytes() == source
+
+
 def test_remove_can_require_last_seen_expiration(tmp_path):
     path = tmp_path / "contracts.json"
     created = run_cli(
