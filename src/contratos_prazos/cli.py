@@ -71,6 +71,9 @@ def parser() -> argparse.ArgumentParser:
     remove.add_argument("--if-expires-on", metavar="AAAA-MM-DD",
                         help="excluir apenas se o vencimento atual ainda for esta data")
 
+    remove.add_argument("--dry-run", action="store_true",
+                        help="conferir a exclusão sem modificar o catálogo")
+
     summary = actions.add_parser("summary", help="relatório consolidado")
     summary.add_argument("--query", default="", help="filtrar por título, contraparte ou ID")
     summary.add_argument("--days", type=int, default=30,
@@ -101,7 +104,7 @@ def main(argv: list[str] | None = None) -> int:
                  if args.command in ("list", "summary", "export") and args.as_of is not None
                  else date.today())
         read_only = args.command in ("list", "summary", "export") or (
-            args.command == "renew" and args.dry_run
+            args.command in ("renew", "remove") and args.dry_run
         )
         period = getattr(args, "expires_between", None)
         expires_between = (period[0], period[1]) if period is not None else None
@@ -145,11 +148,16 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"Renovação registrada: {item.id}; novo vencimento {item.expires_on}")
         elif args.command == "remove":
             expected = parse_date(args.if_expires_on) if args.if_expires_on is not None else None
-            update_contracts(
-                lambda entries: remove_contract(entries, args.id, expected_expiration=expected),
-                args.data,
-            )
-            print(f"Contrato excluído: {args.id}")
+            def remove(entries):
+                return remove_contract(entries, args.id, expected_expiration=expected)
+
+            if args.dry_run:
+                remaining = remove(entries)
+                print(f"Simulação sem gravação: {args.id} seria excluído; "
+                      f"contratos restantes: {len(remaining)}")
+            else:
+                update_contracts(remove, args.data)
+                print(f"Contrato excluído: {args.id}")
         elif args.command == "list":
             selected = search_contracts(
                 entries, today, status=args.status, query=args.query, days=args.days,

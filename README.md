@@ -38,6 +38,7 @@ python -m contratos_prazos.cli --data "$demo_db" list --status due --days 90 --a
 python -m contratos_prazos.cli --data "$demo_db" summary --as-of 2027-10-01 --days 90
 python -m contratos_prazos.cli --data "$demo_db" renew DEMO-001 --dry-run
 python -m contratos_prazos.cli --data "$demo_db" renew DEMO-001 --if-expires-on 2027-11-01
+python -m contratos_prazos.cli --data "$demo_db" remove DEMO-001 --if-expires-on 2027-12-01 --dry-run
 python -m contratos_prazos.cli --data "$demo_db" remove DEMO-001 --if-expires-on 2027-12-01
 ```
 
@@ -46,6 +47,10 @@ A consulta lista `DEMO-001` e o resumo mostra `A vencer: 1`. A prévia indica
 remove somente o registro fictício do catálogo de teste. Em outro terminal,
 crie uma pasta temporária nova e substitua `"$demo_db"` pelo caminho
 completo de um novo arquivo `contratos.json` dentro dela.
+
+Com `remove ID --dry-run`, confira a exclusão e a quantidade de contratos
+restantes sem gravar. A prévia aceita a mesma proteção de vencimento do
+comando real, mas não reserva a operação.
 
 Para excluir somente se o vencimento não mudou desde sua consulta, use
 `remove ID --if-expires-on AAAA-MM-DD`. Se a data atual for diferente,
@@ -199,7 +204,7 @@ Mantido por [João Junior](https://github.com/juniordev830).
 
 ### Gravação do catálogo
 
-Em disco local, `add`, `renew` (sem `--dry-run`) e `remove` usam uma
+Em disco local, `add`, `renew` (sem `--dry-run`) e `remove` (sem `--dry-run`) usam uma
 trava por catálogo para evitar que dois comandos sobrescrevam o trabalho
 um do outro. Se estiver ocupado por mais de três segundos, o comando
 retorna erro sem gravar; basta tentar de novo. O arquivo vazio

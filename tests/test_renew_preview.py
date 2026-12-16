@@ -95,3 +95,21 @@ def test_expiration_guard_checks_preview_and_preserves_stale_catalog(tmp_path):
         assert message in result.stderr
         assert path.read_bytes() == before
         assert path.stat().st_mtime_ns == before_mtime
+
+
+def test_remove_preview_respects_expiration_and_does_not_write(tmp_path):
+    path = tmp_path / "contracts.json"
+    assert command(path, "add", "demo01", "Contrato fictício", "Empresa fictícia",
+                   "2026-01-01", "2026-12-31", "10000").returncode == 0
+    before = path.read_bytes()
+    mtime = path.stat().st_mtime_ns
+    preview = command(path, "remove", "demo01", "--if-expires-on", "2026-12-31", "--dry-run")
+    assert preview.returncode == 0, preview.stderr
+    assert "demo01 seria excluído; contratos restantes: 0" in preview.stdout
+    for contract_id, expiration in (("demo01", "2026-12-30"), ("missing", "2026-12-31")):
+        rejected = command(path, "remove", contract_id, "--if-expires-on", expiration, "--dry-run")
+        assert rejected.returncode == 2
+        assert not rejected.stdout
+    assert path.read_bytes() == before
+    assert path.stat().st_mtime_ns == mtime
+    assert command(path, "remove", "demo01", "--if-expires-on", "2026-12-31").returncode == 0
