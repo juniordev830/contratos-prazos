@@ -49,6 +49,8 @@ def parser() -> argparse.ArgumentParser:
     export.add_argument("--status", choices=("all", "expired", "due", "active"), default="all")
     export.add_argument("--days", type=int, default=30)
     export.add_argument("--query", default="")
+    export.add_argument("--sort-by", choices=("expiration", "amount-desc"), default="expiration",
+                        help="ordenar por vencimento ou do maior para o menor valor")
     export.add_argument("--as-of", default=None, metavar="AAAA-MM-DD")
 
     actions.add_parser("validate", help="validar arquivo existente sem copiar ou modificar")
@@ -152,9 +154,8 @@ def main(argv: list[str] | None = None) -> int:
             selected = search_contracts(
                 entries, today, status=args.status, query=args.query, days=args.days,
                 started_only=args.started_only, expires_between=expires_between,
+                sort_by=args.sort_by,
             )
-            if args.sort_by == "amount-desc":
-                selected = sorted(selected, key=lambda item: item.amount_cents, reverse=True)
             if not selected:
                 print("Nenhum contrato encontrado.")
             for item in selected:
@@ -168,7 +169,7 @@ def main(argv: list[str] | None = None) -> int:
             report = export_contracts(entries, today, format=args.format,
                                       status=args.status, query=args.query, days=args.days,
                                       started_only=args.started_only, expires_between=expires_between,
-                                      omit_notes=args.omit_notes)
+                                      omit_notes=args.omit_notes, sort_by=args.sort_by)
             output = getattr(sys.stdout, "buffer", None)
             if output is not None:
                 # Machine-readable exports use UTF-8 regardless of the console.

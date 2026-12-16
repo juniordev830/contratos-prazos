@@ -181,7 +181,10 @@ def search_contracts(
     records: list[ContractRecord], today: date, *,
     status: str = "all", query: str = "", days: int = 30,
     started_only: bool = False, expires_between: tuple[date, date] | None = None,
+    sort_by: str = "expiration",
 ) -> list[ContractRecord]:
+    if sort_by not in ("expiration", "amount-desc"):
+        raise ValueError("ordenação inválida")
     if status not in ("all", "expired", "due", "active"):
         raise ValueError("status inválido")
     if not isinstance(query, str) or len(query) > 120:
@@ -211,7 +214,9 @@ def search_contracts(
                 for value in (item.title, item.counterparty, item.id)
             ))
         ),
-        key=lambda item: (item.expires_on, item.id),
+        key=lambda item: (
+            -item.amount_cents if sort_by == "amount-desc" else 0, item.expires_on, item.id
+        ),
     )
 
 

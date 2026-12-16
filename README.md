@@ -73,7 +73,7 @@ data de referência. Os vencidos já iniciados continuam aparecendo; o filtro
 não é uma avaliação de vigência jurídica. Veja a
 [especificação](docs/specs/003-consultar-contratos-ja-iniciados.md).
 
-Use `list --sort-by amount-desc` para priorizar os contratos de maior valor dentro dos filtros. Empates mantêm a ordem padrão por vencimento; sem a opção, a ordem não muda.
+Use `list --sort-by amount-desc` ou `export --sort-by amount-desc` (JSON e CSV) para priorizar os contratos de maior valor dentro dos filtros. Empates mantêm a ordem padrão por vencimento; sem a opção, a ordem não muda.
 
 Para planejar por mês ou trimestre, use `--expires-between INÍCIO FIM` em
 `list`, `export` ou `summary`, com datas em `AAAA-MM-DD` e os dois dias
