@@ -91,3 +91,28 @@ def test_export_cli_em_utf8_independente_do_terminal(tmp_path, formato, codifica
     assert resultado.returncode == 0, resultado.stderr
     assert resultado.stdout == export_contracts(contratos, TODAY, format=formato).encode("utf-8")
     assert caminho.read_bytes() == anterior
+
+
+@pytest.mark.parametrize("formato", ("json", "csv"))
+def test_export_orders_filtered_contracts_by_amount_with_expiration_ties(tmp_path, formato):
+    path = tmp_path / "catalog.json"
+    for identifier, title, expiration, amount in (
+        ("large-late", "Suporte", "2026-11-25", "2000"),
+        ("large-early", "Suporte", "2026-11-20", "2000"),
+        ("small", "Suporte", "2026-11-12", "1000"),
+        ("other", "Hospedagem", "2026-11-13", "3000"),
+    ):
+        assert run_cli(path, "add", identifier, title, "Empresa", "2026-01-01",
+                       expiration, amount).returncode == 0
+    before = path.read_bytes()
+    base = ("export", "--format", formato, "--as-of", TODAY.isoformat(), "--query", "suporte")
+    def ids(result):
+        assert result.returncode == 0, result.stderr
+        rows = (json.loads(result.stdout)["contracts"] if formato == "json"
+                else csv.DictReader(io.StringIO(result.stdout), delimiter=";"))
+        return [row["id"] for row in rows]
+    assert ids(run_cli(path, *base)) == ["small", "large-early", "large-late"]
+    assert ids(run_cli(path, *base, "--sort-by", "amount-desc")) == [
+        "large-early", "large-late", "small"
+    ]
+    assert path.read_bytes() == before

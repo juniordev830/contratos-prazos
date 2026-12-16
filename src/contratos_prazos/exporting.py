@@ -13,13 +13,13 @@ def export_contracts(
     records: list[ContractRecord], today: date, *, format: str = "json",
     status: str = "all", query: str = "", days: int = 30,
     started_only: bool = False, expires_between: tuple[date, date] | None = None,
-    omit_notes: bool = False,
+    omit_notes: bool = False, sort_by: str = "expiration",
 ) -> str:
     if format not in ("json", "csv"):
         raise ValueError("formato deve ser json ou csv")
     selected = search_contracts(
         records, today, status=status, query=query, days=days, started_only=started_only,
-        expires_between=expires_between,
+        expires_between=expires_between, sort_by=sort_by,
     )
     rows = [dict(item.to_dict(), status=contract_status(item, today, days)) for item in selected]
     if omit_notes:
