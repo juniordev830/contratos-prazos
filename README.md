@@ -187,6 +187,9 @@ python -m contratos_prazos.cli export --format csv --status due --days 90 --quer
 Os relatórios JSON e CSV são exportados em UTF-8, independentemente da codificação do terminal. O JSON informa a data de referência, janela de alerta e situação de cada contrato. O CSV usa ponto e vírgula, valores inteiros em centavos e cabeçalho mesmo quando não há resultados. Textos que poderiam ser interpretados como fórmulas recebem apóstrofo no CSV; os valores armazenados e a exportação JSON permanecem originais.
 
 Para exportar sem as anotações, use `export --omit-notes` com JSON ou CSV.
+Use também `--omit-counterparty` para remover o campo ou a coluna da contraparte.
+A busca ainda pode filtrar pela contraparte; confirme que título, ID e outros
+campos não identificam quem você pretende omitir. Isso não anonimiza a exportação.
 Os filtros não mudam e o arquivo original é preservado. Outros campos, como
 título e contraparte, continuam no relatório; confira antes de compartilhar.
 

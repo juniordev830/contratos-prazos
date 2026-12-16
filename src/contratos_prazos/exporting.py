@@ -13,7 +13,7 @@ def export_contracts(
     records: list[ContractRecord], today: date, *, format: str = "json",
     status: str = "all", query: str = "", days: int = 30,
     started_only: bool = False, expires_between: tuple[date, date] | None = None,
-    omit_notes: bool = False, sort_by: str = "expiration",
+    omit_notes: bool = False, omit_counterparty: bool = False, sort_by: str = "expiration",
 ) -> str:
     if format not in ("json", "csv"):
         raise ValueError("formato deve ser json ou csv")
@@ -22,9 +22,10 @@ def export_contracts(
         expires_between=expires_between, sort_by=sort_by,
     )
     rows = [dict(item.to_dict(), status=contract_status(item, today, days)) for item in selected]
-    if omit_notes:
-        for row in rows:
-            del row["notes"]
+    omitted = {field for field, omit in (("notes", omit_notes), ("counterparty", omit_counterparty)) if omit}
+    for row in rows:
+        for field in omitted:
+            del row[field]
     if format == "json":
         filters: dict[str, str | int | bool | list[str]] = {"as_of": today.isoformat(), "alert_days": days}
         if started_only:
@@ -35,8 +36,7 @@ def export_contracts(
 
     fields = ("id", "title", "counterparty", "started_on", "expires_on",
               "amount_cents", "renewal_days", "renewal_count", "notes", "status")
-    if omit_notes:
-        fields = tuple(field for field in fields if field != "notes")
+    fields = tuple(field for field in fields if field not in omitted)
     output = io.StringIO(newline="")
     writer = csv.DictWriter(output, fieldnames=fields, delimiter=";", lineterminator="\r\n")
     writer.writeheader()
