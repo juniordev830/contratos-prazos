@@ -17,6 +17,26 @@ Gerenciador local em **Python 3.10+**, com cadastro, renovação e alertas de ve
 
 **Limitações:** não há alertas automáticos, envio de mensagens, armazenamento de PDFs ou autenticação individual. Não é um gestor jurídico completo.
 
+## Como os contratos são processados
+
+```mermaid
+flowchart TD
+    cli["CLI: recebe o comando"] --> action{"Consulta ou alteração?"}
+    action -->|Consulta ou prévia| read["Lê o catálogo JSON"]
+    read --> report["Consulta ou simula sem gravar"]
+    report --> output["Terminal: resultado, JSON ou CSV"]
+    action -->|Cadastro, renovação ou exclusão efetiva| locked["Relê o catálogo sob bloqueio"]
+    locked --> rules["Aplica regras e confere condições"]
+    rules -->|Alteração aceita| save["Substitui o JSON atomicamente"]
+```
+
+A [CLI](src/contratos_prazos/cli.py) usa as [regras dos contratos](src/contratos_prazos/records.py)
+para calcular vencimentos e operar sobre o catálogo. A [exportação](src/contratos_prazos/exporting.py)
+formata as consultas, sem alterar o arquivo. Nas alterações efetivas, o
+[armazenamento](src/contratos_prazos/storage.py) mantém a leitura, a validação e
+a gravação sincronizadas. Uma prévia não reserva a operação: ao confirmar, as
+condições são reavaliadas com os dados atuais.
+
 ## Instalar e testar
 
 ```bash
