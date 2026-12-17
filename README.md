@@ -21,13 +21,34 @@ Gerenciador local em **Python 3.10+**, com cadastro, renovação e alertas de ve
 
 ```mermaid
 flowchart TD
-    cli["CLI: recebe o comando"] --> action{"Consulta ou alteração?"}
-    action -->|Consulta ou prévia| read["Lê o catálogo JSON"]
-    read --> report["Consulta ou simula sem gravar"]
-    report --> output["Terminal: resultado, JSON ou CSV"]
-    action -->|Cadastro, renovação ou exclusão efetiva| locked["Relê o catálogo sob bloqueio"]
-    locked --> rules["Aplica regras e confere condições"]
-    rules -->|Alteração aceita| save["Substitui o JSON atomicamente"]
+    subgraph interface ["TERMINAL"]
+        cli("Comandos e opções<br/>cli.py")
+        export("Exportação JSON ou CSV<br/>exporting.py")
+        cli -->|"exporta consultas"| export
+    end
+    subgraph domain ["REGRAS DOS CONTRATOS"]
+        records("Validação e vencimentos<br/>records.py")
+    end
+    subgraph files ["PERSISTÊNCIA LOCAL"]
+        storage("Leitura e gravação atômica<br/>storage.py")
+        lock("Bloqueio da transação<br/>_locking.py")
+        catalog[("Catálogo<br/>JSON")]
+        storage -->|"bloqueia nas alterações"| lock
+        storage <-->|"lê ou substitui"| catalog
+    end
+    cli -->|"consulta ou atualiza"| storage
+    cli -->|"filtra, simula ou altera"| records
+    storage -->|"valida os registros"| records
+    classDef blue fill:#f0f4ff,stroke:#5975a2,color:#17243b
+    classDef green fill:#effbf4,stroke:#537b66,color:#17243b
+    classDef peach fill:#fff6eb,stroke:#95664c,color:#17243b
+    class cli,export blue
+    class records green
+    class storage,lock,catalog peach
+    style interface fill:#dce7fa,stroke:#5975a2,color:#17243b,rx:12px,ry:12px
+    style domain fill:#dceee5,stroke:#537b66,color:#17243b,rx:12px,ry:12px
+    style files fill:#f5e6d9,stroke:#95664c,color:#17243b,rx:12px,ry:12px
+    linkStyle default stroke:#78638e,stroke-width:1.5px
 ```
 
 A [CLI](src/contratos_prazos/cli.py) usa as [regras dos contratos](src/contratos_prazos/records.py)
