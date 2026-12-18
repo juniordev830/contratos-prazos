@@ -19,26 +19,30 @@ Gerenciador local em **Python 3.10+**, com cadastro, renovação e alertas de ve
 
 ## Como os contratos são processados
 
+<!-- mapa-arquitetura: referencia-2026-12-17 -->
 ```mermaid
 flowchart TD
-    subgraph interface ["TERMINAL"]
-        cli("Comandos e opções<br/>cli.py")
-        export("Exportação JSON ou CSV<br/>exporting.py")
-        cli -->|"exporta consultas"| export
+    subgraph MAPA["Fluxo do projeto"]
+        subgraph interface ["TERMINAL"]
+            cli("Comandos e opções<br/>cli.py")
+            export("Saída de consultas em JSON ou CSV<br/>exporting.py")
+            cli -->|"exporta consultas"| export
+        end
+        subgraph domain ["REGRAS DOS CONTRATOS"]
+            records("Validação e vencimentos<br/>records.py")
+        end
+        subgraph files ["PERSISTÊNCIA LOCAL"]
+            storage("Leitura e gravação atômica<br/>storage.py")
+            lock("Bloqueio da transação<br/>_locking.py")
+            catalog[("Catálogo<br/>JSON")]
+            storage -->|"bloqueia nas alterações"| lock
+            storage -->|"lê ou substitui"| catalog
+        end
+        cli -->|"consulta ou atualiza"| storage
+        cli -->|"filtra, simula ou altera"| records
+        storage -->|"valida os registros"| records
     end
-    subgraph domain ["REGRAS DOS CONTRATOS"]
-        records("Validação e vencimentos<br/>records.py")
-    end
-    subgraph files ["PERSISTÊNCIA LOCAL"]
-        storage("Leitura e gravação atômica<br/>storage.py")
-        lock("Bloqueio da transação<br/>_locking.py")
-        catalog[("Catálogo<br/>JSON")]
-        storage -->|"bloqueia nas alterações"| lock
-        storage <-->|"lê ou substitui"| catalog
-    end
-    cli -->|"consulta ou atualiza"| storage
-    cli -->|"filtra, simula ou altera"| records
-    storage -->|"valida os registros"| records
+
     classDef blue fill:#f0f4ff,stroke:#5975a2,color:#17243b
     classDef green fill:#effbf4,stroke:#537b66,color:#17243b
     classDef peach fill:#fff6eb,stroke:#95664c,color:#17243b
@@ -48,7 +52,7 @@ flowchart TD
     style interface fill:#dce7fa,stroke:#5975a2,color:#17243b,rx:12px,ry:12px
     style domain fill:#dceee5,stroke:#537b66,color:#17243b,rx:12px,ry:12px
     style files fill:#f5e6d9,stroke:#95664c,color:#17243b,rx:12px,ry:12px
-    linkStyle default stroke:#78638e,stroke-width:1.5px
+    style MAPA fill:#e4e8fb,stroke:#9b8cba,color:#232642,rx:14,ry:14
 ```
 
 A [CLI](src/contratos_prazos/cli.py) usa as [regras dos contratos](src/contratos_prazos/records.py)
