@@ -46,6 +46,7 @@ def parser() -> argparse.ArgumentParser:
     export = actions.add_parser("export", help="exportar consulta sem modificar o registro")
     export.add_argument("--omit-counterparty", action="store_true", help="omitir a contraparte do relatório")
     export.add_argument("--omit-notes", action="store_true", help="omitir anotações do relatório")
+    export.add_argument("--omit-amount", action="store_true", help="omitir os valores dos contratos")
     export.add_argument("--format", choices=("json", "csv"), default="json")
     export.add_argument("--status", choices=("all", "expired", "due", "active"), default="all")
     export.add_argument("--days", type=int, default=30)
@@ -81,6 +82,7 @@ def parser() -> argparse.ArgumentParser:
                          help="janela de alerta de 0 a 3650 dias (padrão: 30)")
     summary.add_argument("--as-of", default=None, metavar="AAAA-MM-DD",
                          help="data de referência reproduzível para o relatório")
+    summary.add_argument("--omit-amount", action="store_true", help="omitir o total em centavos")
     summary_format = summary.add_mutually_exclusive_group()
     summary_format.add_argument("--json", action="store_true",
                                 help="exportar apenas o resumo consolidado em JSON")
@@ -179,7 +181,7 @@ def main(argv: list[str] | None = None) -> int:
                                       status=args.status, query=args.query, days=args.days,
                                       started_only=args.started_only, expires_between=expires_between,
                                       omit_notes=args.omit_notes, omit_counterparty=args.omit_counterparty,
-                                      sort_by=args.sort_by)
+                                      sort_by=args.sort_by, omit_amount=args.omit_amount)
             output = getattr(sys.stdout, "buffer", None)
             if output is not None:
                 # Machine-readable exports use UTF-8 regardless of the console.
@@ -202,6 +204,8 @@ def main(argv: list[str] | None = None) -> int:
             total = registry_summary(
                 entries, today, days=args.days, query=args.query, started_only=args.started_only, expires_between=expires_between,
             )
+            if args.omit_amount:
+                total.pop("amount_cents")
             if args.json:
                 print(json.dumps(total))
                 return 0
@@ -211,7 +215,8 @@ def main(argv: list[str] | None = None) -> int:
             print(f"Vencidos: {total['expired']}")
             print(f"Renovações registradas: {total['renewals']}")
             print(f"Próximo vencimento: {total['next_expiration'] or 'nenhum'}")
-            print(f"Total em centavos: {total['amount_cents']}")
+            if not args.omit_amount:
+                print(f"Total em centavos: {total['amount_cents']}")
     except (ValueError, KeyError, OSError) as error:
         print(f"Erro: {error}", file=sys.stderr)
         return 2

@@ -25,7 +25,7 @@ flowchart TD
     subgraph MAPA["Fluxo do projeto"]
         subgraph interface ["TERMINAL"]
             cli("Comandos e opções<br/>cli.py")
-            export("Saída de consultas em JSON ou CSV<br/>exporting.py")
+            export("Consultas JSON ou CSV<br/>exporting.py")
             cli -->|"exporta consultas"| export
         end
         subgraph domain ["REGRAS DOS CONTRATOS"]
@@ -36,7 +36,8 @@ flowchart TD
             lock("Bloqueio da transação<br/>_locking.py")
             catalog[("Catálogo<br/>JSON")]
             storage -->|"bloqueia nas alterações"| lock
-            storage -->|"lê ou substitui"| catalog
+            storage <-->|"lê ou substitui"| catalog
+            lock ~~~ catalog
         end
         cli -->|"consulta ou atualiza"| storage
         cli -->|"filtra, simula ou altera"| records
@@ -53,6 +54,7 @@ flowchart TD
     style domain fill:#dceee5,stroke:#537b66,color:#17243b,rx:12px,ry:12px
     style files fill:#f5e6d9,stroke:#95664c,color:#17243b,rx:12px,ry:12px
     style MAPA fill:#e4e8fb,stroke:#9b8cba,color:#232642,rx:14,ry:14
+    linkStyle default stroke:#51466e,stroke-width:2px
 ```
 
 A [CLI](src/contratos_prazos/cli.py) usa as [regras dos contratos](src/contratos_prazos/records.py)
@@ -235,13 +237,29 @@ Para exportar sem as anotações, use `export --omit-notes` com JSON ou CSV.
 Use também `--omit-counterparty` para remover o campo ou a coluna da contraparte.
 A busca ainda pode filtrar pela contraparte; confirme que título, ID e outros
 campos não identificam quem você pretende omitir. Isso não anonimiza a exportação.
-Os filtros não mudam e o arquivo original é preservado. Outros campos, como
-título e contraparte, continuam no relatório; confira antes de compartilhar.
+Use `--omit-amount` para retirar o valor individual do JSON/CSV; combine com
+`--omit-notes --omit-counterparty` conforme necessário. O resumo
+`summary --omit-amount` (texto ou `--json`) também omite o total monetário.
+A ordenação por valor ainda pode revelar a posição relativa dos contratos.
+Em uma pasta temporária nova, por exemplo:
+
+```bash
+demo_db="$(mktemp -d)/contratos.json"
+python -m contratos_prazos.cli --data "$demo_db" add DEMO-002 "Contrato de teste" "Empresa fictícia" 2026-11-01 2027-11-01 120000
+python -m contratos_prazos.cli --data "$demo_db" export --format json --omit-notes --omit-counterparty --omit-amount --as-of 2027-10-01
+python -m contratos_prazos.cli --data "$demo_db" summary --json --omit-amount --as-of 2027-10-01
+```
+
+Os filtros não mudam e o arquivo original é preservado. ID, título e datas
+continuam no relatório; confira antes de compartilhar. O redirecionamento
+`> consulta.csv` é executado pelo shell e pode substituir o arquivo de destino.
 
 ## Documentação para manutenção
 
 O [guia de validação](docs/GUIA_DE_VALIDACAO.md) contém testes de regressão, pontos críticos e critérios para revisar a próxima alteração.
-\nA API legada `Contrato(nome, vencimento)` agora exige uma data `date` real e um nome válido de até 160 caracteres, removendo espaços nas extremidades. A consulta de próximos vencimentos rejeita janelas não inteiras e desempata prazos iguais pelo nome do contrato.\n
+
+A API legada `Contrato(nome, vencimento)` agora exige uma data `date` real e um nome válido de até 160 caracteres, removendo espaços nas extremidades. A consulta de próximos vencimentos rejeita janelas não inteiras e desempata prazos iguais pelo nome do contrato.
+
 Assim como o registro completo, a consulta legada limita sua entrada a 3.000 contratos e rejeita coleções maiores antes da ordenação dos vencimentos.
 
 ## Código e roteiro de estudo
