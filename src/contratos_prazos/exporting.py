@@ -14,6 +14,7 @@ def export_contracts(
     status: str = "all", query: str = "", days: int = 30,
     started_only: bool = False, expires_between: tuple[date, date] | None = None,
     omit_notes: bool = False, omit_counterparty: bool = False, sort_by: str = "expiration",
+    omit_amount: bool = False,
 ) -> str:
     if format not in ("json", "csv"):
         raise ValueError("formato deve ser json ou csv")
@@ -22,7 +23,8 @@ def export_contracts(
         expires_between=expires_between, sort_by=sort_by,
     )
     rows = [dict(item.to_dict(), status=contract_status(item, today, days)) for item in selected]
-    omitted = {field for field, omit in (("notes", omit_notes), ("counterparty", omit_counterparty)) if omit}
+    omitted = {field for field, omit in (("notes", omit_notes), ("counterparty", omit_counterparty),
+                                          ("amount_cents", omit_amount)) if omit}
     for row in rows:
         for field in omitted:
             del row[field]

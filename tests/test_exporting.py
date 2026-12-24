@@ -116,3 +116,40 @@ def test_export_orders_filtered_contracts_by_amount_with_expiration_ties(tmp_pat
         "large-early", "large-late", "small"
     ]
     assert path.read_bytes() == before
+
+
+def test_omit_amount_preserves_selection_and_catalog(tmp_path):
+    path = tmp_path / "contracts.json"
+    records = [contract(), contract("later", expiration=date(2027, 1, 1))]
+    save_contracts(records, path)
+    before = path.read_bytes()
+    for formato in ("json", "csv"):
+        args = ("export", "--format", formato, "--as-of", TODAY.isoformat(), "--status", "due")
+        out = run_cli(path, *args, "--omit-amount", "--omit-counterparty", "--omit-notes")
+        assert out.returncode == 0, out.stderr
+        rows = (json.loads(out.stdout)["contracts"] if formato == "json"
+                else list(csv.DictReader(io.StringIO(out.stdout), delimiter=";")))
+        assert [row["id"] for row in rows] == ["one"]
+        assert not set(rows[0]) & {"amount_cents", "counterparty", "notes"}
+        assert rows[0]["status"] == "due"
+    empty = run_cli(path, "export", "--format", "csv", "--query", "missing", "--omit-amount")
+    assert empty.returncode == 0
+    assert "amount_cents" not in next(csv.reader(io.StringIO(empty.stdout), delimiter=";"))
+    assert "amount_cents" not in json.loads(export_contracts(records, TODAY, omit_amount=True))["contracts"][0]
+    assert path.read_bytes() == before
+
+
+def test_summary_without_contract_amounts_keeps_other_totals(tmp_path):
+    path = tmp_path / "contracts.json"
+    save_contracts([contract()], path)
+    before = path.read_bytes()
+    args = ("summary", "--as-of", TODAY.isoformat())
+    complete = json.loads(run_cli(path, *args, "--json").stdout)
+    result = run_cli(path, *args, "--json", "--omit-amount")
+    assert result.returncode == 0, result.stderr
+    assert json.loads(result.stdout) == {k: v for k, v in complete.items() if k != "amount_cents"}
+    text = run_cli(path, *args, "--omit-amount")
+    assert text.returncode == 0, text.stderr
+    assert "Total em centavos" not in text.stdout
+    assert "Contratos: 1" in text.stdout
+    assert path.read_bytes() == before
