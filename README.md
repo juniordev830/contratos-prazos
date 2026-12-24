@@ -34,8 +34,11 @@ flowchart TD
         subgraph files ["PERSISTÊNCIA LOCAL"]
             storage("Leitura e gravação atômica<br/>storage.py")
             lock("Bloqueio da transação<br/>_locking.py")
+            filesCheck("Arquivos regulares<br/>_files.py")
             catalog[("Catálogo<br/>JSON")]
             storage -->|"bloqueia nas alterações"| lock
+            storage -->|"abre com verificação"| filesCheck
+            lock -->|"valida a trava"| filesCheck
             storage <-->|"lê ou substitui"| catalog
             lock ~~~ catalog
         end
@@ -49,7 +52,7 @@ flowchart TD
     classDef peach fill:#fff6eb,stroke:#95664c,color:#17243b
     class cli,export blue
     class records green
-    class storage,lock,catalog peach
+    class storage,lock,catalog,filesCheck peach
     style interface fill:#dce7fa,stroke:#5975a2,color:#17243b,rx:12px,ry:12px
     style domain fill:#dceee5,stroke:#537b66,color:#17243b,rx:12px,ry:12px
     style files fill:#f5e6d9,stroke:#95664c,color:#17243b,rx:12px,ry:12px
@@ -280,3 +283,12 @@ retorna erro sem gravar; basta tentar de novo. O arquivo vazio
 durante o uso. Consultas e simulações não o criam. A trava não coordena
 editores externos, versões antigas ou pastas sincronizadas pela rede.
 Veja a [especificação](docs/specs/001-gravacoes-concorrentes.md).
+
+### Candidato versionado e proteção dos arquivos
+
+Veja o [guia de distribuição interna 0.1.1](docs/DISTRIBUICAO.md) para construir
+um ZIP somente de fontes com manifest verificável, testar em diretório limpo e reverter.
+O catálogo e a trava precisam ser arquivos regulares, não links simbólicos ou FIFOs.
+Em POSIX, novos catálogos, travas e backups são privados (modo 0600); no Windows,
+configure permissões da pasta. O JSON continua sem criptografia e a licença autoral
+continua indefinida. O candidato não constitui autorização para distribuição comercial.

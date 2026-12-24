@@ -7,6 +7,8 @@ import os
 from pathlib import Path
 from time import monotonic, sleep
 
+from ._files import open_regular
+
 _WAIT_SECONDS = 3.0
 
 
@@ -35,7 +37,7 @@ def _try_lock(fd: int) -> bool:
 def exclusive_catalog(path: Path):
     lock_path = path.with_name(f".{path.name}.lock")
     # Do not unlink the sidecar: a waiter may hold the original inode open.
-    fd = os.open(lock_path, os.O_RDWR | os.O_CREAT, 0o600)
+    fd = open_regular(lock_path, os.O_RDWR | os.O_CREAT, 0o600)
     try:
         deadline = monotonic() + _WAIT_SECONDS
         while not _try_lock(fd):
