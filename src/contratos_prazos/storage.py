@@ -25,7 +25,7 @@ def _reject_duplicate_keys(pairs: list[tuple[str, object]]) -> dict[str, object]
     result: dict[str, object] = {}
     for key, value in pairs:
         if key in result:
-            raise ValueError(f"chave JSON duplicada: {key}")
+            raise ValueError("chave JSON duplicada")
         result[key] = value
     return result
 
