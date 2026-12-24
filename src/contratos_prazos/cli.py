@@ -217,7 +217,10 @@ def main(argv: list[str] | None = None) -> int:
             print(f"Próximo vencimento: {total['next_expiration'] or 'nenhum'}")
             if not args.omit_amount:
                 print(f"Total em centavos: {total['amount_cents']}")
-    except (ValueError, KeyError, OSError) as error:
+    except OSError:
+        print("Erro: falha de acesso ou gravação de arquivo; confira caminho e permissões", file=sys.stderr)
+        return 2
+    except (ValueError, KeyError) as error:
         print(f"Erro: {error}", file=sys.stderr)
         return 2
     return 0

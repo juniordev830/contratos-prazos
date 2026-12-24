@@ -7,6 +7,7 @@ import os
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 
+from ._files import check_regular, open_regular
 from ._locking import exclusive_catalog
 from .records import ContractRecord, validate_registry
 
@@ -36,10 +37,10 @@ def _reject_nonfinite_number(value: str) -> None:
 
 
 def _read_catalog_bytes(target: Path) -> bytes:
-    if target.stat().st_size > MAX_BYTES:
-        raise ValueError("arquivo de contratos muito grande")
-    # Bound the actual read as well as the stat check (file may grow between them).
-    with target.open("rb") as stream:
+    # Check the opened regular file and bound the actual read.
+    with os.fdopen(open_regular(target, os.O_RDONLY), "rb") as stream:
+        if os.fstat(stream.fileno()).st_size > MAX_BYTES:
+            raise ValueError("arquivo de contratos muito grande")
         raw = stream.read(MAX_BYTES + 1)
     if len(raw) > MAX_BYTES:
         raise ValueError("arquivo de contratos muito grande")
@@ -122,6 +123,7 @@ def _write_atomic(target: Path, encoded: bytes, *, replace: bool) -> None:
             output.flush()
             os.fsync(output.fileno())
         if replace:
+            check_regular(target, allow_missing=True)
             os.replace(temporary, target)
         else:
             # The temporary file is on the same filesystem and fully written.
@@ -143,6 +145,7 @@ def update_contracts(
     requested = path if path is not None else default_path()
     target = requested.parent.resolve() / requested.name
     target.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+    check_regular(target, allow_missing=True)
     with exclusive_catalog(target):
         updated = transform(load_contracts(target))
         save_contracts(updated, target)

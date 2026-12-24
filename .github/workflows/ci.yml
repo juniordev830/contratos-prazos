@@ -32,3 +32,6 @@ jobs:
           python -m contratos_prazos.cli --data "$RUNNER_TEMP/contratos.json" summary | grep -q "Contratos: 1"
           python -m contratos_prazos.cli --data "$RUNNER_TEMP/contratos.json" renew DEMO001 | grep -q "2027-01-31"
           python -m contratos_prazos.cli --data "$RUNNER_TEMP/contratos.json" list | grep -q "DEMO001"
+      - name: Measure local synthetic storage flow
+        if: runner.os == 'Linux'
+        run: python tools/benchmark.py
