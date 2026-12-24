@@ -176,7 +176,9 @@ Evite publicar arquivos JSON reais no GitHub: podem conter dados confidenciais d
 
 O formato do catálogo aceita apenas `version` e `contracts` na raiz.
 Se houver campos adicionais, o programa recusa o arquivo sem regravá-lo,
-para não apagar informações de outra ferramenta silenciosamente.
+para não apagar informações de outra ferramenta silenciosamente. Chaves JSON
+duplicadas também são recusadas; o diagnóstico não repete o nome da chave
+nem seus possíveis caracteres de controle.
 
 Para verificar um catálogo ou backup existente antes de usá-lo, execute
 `python -m contratos_prazos.cli --data copia.json validate`. O comando

@@ -51,3 +51,20 @@ def test_valid_unicode_survives_cli_export_and_byte_identical_backup(tmp_path):
     assert exported.returncode == 0
     assert title in exported.stdout
     assert json.dumps(notes, ensure_ascii=False)[1:-1] in exported.stdout
+
+
+def test_duplicate_json_key_diagnostic_does_not_echo_untrusted_text(tmp_path):
+    path = tmp_path / "catalogo.json"
+    backup = tmp_path / "copia.json"
+    key = json.dumps("SEGREDO-FICTICIO\x1b[2J")
+    original = ('{"version":1,"contracts":[],' + key + ':1,' + key + ':2}').encode("ascii")
+    path.write_bytes(original)
+    for flags in (("validate",), ("backup", str(backup)), ("export",), ("renew", "FICTICIO")):
+        result = run_cli(path, *flags)
+        assert result.returncode == 2
+        assert not result.stdout
+        assert "chave JSON duplicada" in result.stderr
+        assert "SEGREDO-FICTICIO" not in result.stderr
+        assert "\x1b" not in result.stderr
+        assert path.read_bytes() == original
+        assert not backup.exists()
