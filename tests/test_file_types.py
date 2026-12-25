@@ -76,3 +76,111 @@ def test_missing_backup_source_diagnostic_omits_private_path(tmp_path):
     result = run_cli(tmp_path / 'PRIVATE_SYNTHETIC_PATH.json', 'backup', str(tmp_path / 'copy.json'))
     assert result.returncode == 2
     assert 'PRIVATE_SYNTHETIC_PATH' not in result.stderr
+
+
+@pytest.mark.skipif(os.name != 'posix', reason='POSIX hard links')
+def test_hardlinked_catalog_cannot_diverge_after_mutation(tmp_path):
+    from contratos_prazos.storage import save_contracts, update_contracts
+
+    catalog = tmp_path / 'catalog.json'
+    alias = tmp_path / 'alias.json'
+    make_catalog(catalog)
+    before = catalog.read_bytes()
+    os.link(catalog, alias)
+    for path, args in [
+        (alias, ('remove', 'FICTICIO')),
+        (catalog, ('renew', 'FICTICIO', '--days', '30')),
+        (alias, ('add', 'NEW', 'Title', 'Fake', '2040-01-01', '2041-01-01', '10')),
+    ]:
+        result = run_cli(path, *args)
+        assert result.returncode == 2
+        assert 'links físicos' in result.stderr
+        assert not result.stdout
+        assert catalog.read_bytes() == alias.read_bytes() == before
+        assert os.path.samefile(catalog, alias)
+    with pytest.raises(ValueError, match='links físicos'):
+        save_contracts([], alias)
+    called = []
+    with pytest.raises(ValueError, match='links físicos'):
+        update_contracts(lambda records: called.append(records) or [], catalog)
+    assert called == []
+    # Read-only inspection and independent recovery are still available.
+    assert run_cli(alias, 'validate').returncode == 0
+    assert run_cli(alias, 'list').returncode == 0
+    copy = tmp_path / 'copy.json'
+    assert run_cli(alias, 'backup', str(copy)).returncode == 0
+    assert copy.read_bytes() == before
+    assert not os.path.samefile(copy, catalog)
+    assert run_cli(copy, 'remove', 'FICTICIO').returncode == 0
+    assert catalog.read_bytes() == alias.read_bytes() == before
+    assert not list(tmp_path.glob('.contratos-*.tmp'))
+
+
+@pytest.mark.skipif(os.name != 'posix', reason='POSIX hard links')
+def test_hardlink_created_during_update_aborts_publication(tmp_path):
+    from contratos_prazos.storage import update_contracts
+
+    catalog = tmp_path / 'catalog.json'
+    alias = tmp_path / 'alias.json'
+    make_catalog(catalog)
+    before = catalog.read_bytes()
+
+    def transform(records):
+        os.link(catalog, alias)
+        return []
+
+    with pytest.raises(ValueError, match='links físicos'):
+        update_contracts(transform, catalog)
+    assert catalog.read_bytes() == alias.read_bytes() == before
+    assert os.path.samefile(catalog, alias)
+    assert not list(tmp_path.glob('.contratos-*.tmp'))
+
+
+@pytest.mark.skipif(os.name != 'posix', reason='POSIX hard links')
+def test_lock_rejects_hardlink_even_when_empty(tmp_path):
+    catalog = tmp_path / 'catalog.json'
+    lock = tmp_path / '.catalog.json.lock'
+    alias = tmp_path / 'empty'
+    alias.touch()
+    os.link(alias, lock)
+    result = run_cli(catalog, 'add', 'NEW', 'Title', 'Fake', '2040-01-01', '2041-01-01', '10')
+    assert result.returncode == 2
+    assert 'links físicos' in result.stderr
+    assert not result.stdout
+    assert alias.read_bytes() == lock.read_bytes() == b''
+    assert os.path.samefile(alias, lock)
+    assert not catalog.exists()
+
+
+def test_lock_rejects_nonempty_regular_file(tmp_path):
+    catalog = tmp_path / 'catalog.json'
+    lock = tmp_path / '.catalog.json.lock'
+    lock.write_bytes(b'synthetic unrelated contents')
+    result = run_cli(catalog, 'add', 'NEW', 'Title', 'Fake', '2040-01-01', '2041-01-01', '10')
+    assert result.returncode == 2
+    assert 'trava' in result.stderr
+    assert not result.stdout
+    assert lock.read_bytes() == b'synthetic unrelated contents'
+    assert not catalog.exists()
+
+
+def test_lock_namespace_cannot_be_replaced_or_used_as_backup(tmp_path):
+    from contratos_prazos.storage import save_contracts
+
+    catalog = tmp_path / 'catalog.json'
+    lock = tmp_path / '.catalog.json.lock'
+    reserved = tmp_path / '.another-catalog.json.lock'
+    make_catalog(catalog)
+    before = catalog.read_bytes()
+    result = run_cli(lock, 'add', 'NEW', 'Title', 'Fake', '2040-01-01', '2041-01-01', '10')
+    assert result.returncode == 2
+    assert 'trava' in result.stderr
+    assert lock.read_bytes() == b''
+    result = run_cli(catalog, 'backup', str(reserved))
+    assert result.returncode == 2
+    assert 'trava' in result.stderr
+    assert not reserved.exists()
+    with pytest.raises(ValueError, match='trava'):
+        save_contracts([], lock)
+    assert lock.read_bytes() == b''
+    assert catalog.read_bytes() == before

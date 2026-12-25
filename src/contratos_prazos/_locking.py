@@ -7,7 +7,7 @@ import os
 from pathlib import Path
 from time import monotonic, sleep
 
-from ._files import open_regular
+from ._files import check_regular, open_regular
 
 _WAIT_SECONDS = 3.0
 
@@ -33,12 +33,24 @@ def _try_lock(fd: int) -> bool:
     return True
 
 
+def _check_lock_file(fd: int, path: Path) -> None:
+    info = os.fstat(fd)
+    if info.st_nlink != 1:
+        raise ValueError("arquivo de trava com links físicos")
+    if info.st_size != 0:
+        raise ValueError("arquivo de trava deve estar vazio")
+    current = check_regular(path, require_single_link=True)
+    if current is None or not os.path.samestat(info, current):
+        raise ValueError("arquivo de trava alterado durante a abertura")
+
+
 @contextmanager
 def exclusive_catalog(path: Path):
     lock_path = path.with_name(f".{path.name}.lock")
     # Do not unlink the sidecar: a waiter may hold the original inode open.
-    fd = open_regular(lock_path, os.O_RDWR | os.O_CREAT, 0o600)
+    fd = open_regular(lock_path, os.O_RDWR | os.O_CREAT, 0o600, require_single_link=True)
     try:
+        _check_lock_file(fd, lock_path)
         deadline = monotonic() + _WAIT_SECONDS
         while not _try_lock(fd):
             remaining = deadline - monotonic()
@@ -46,6 +58,7 @@ def exclusive_catalog(path: Path):
                 raise ValueError("catálogo em uso por outra gravação; tente novamente")
             sleep(min(0.025, remaining))
         try:
+            _check_lock_file(fd, lock_path)
             yield
         finally:
             if os.name == "nt":
