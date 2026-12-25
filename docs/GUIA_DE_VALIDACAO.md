@@ -16,7 +16,9 @@ Os exemplos devem usar entradas fictícias. Registrar explicitamente o que foi d
 
 ## Regressão prioritária
 
-Validar prazo de renovação, vencimentos em ano bissexto, data invertida, número de centavos inválido, arquivo JSON truncado e duplicidade de ID.
+Validar prazo de renovação, vencimentos em ano bissexto, data invertida, número de centavos inválido, arquivo JSON truncado e duplicidade de ID. Testar também catálogos com
+hard links (inclusive criados durante a transação), trava não vazia ou
+com alias físico, nomes reservados e pacote fonte privado sem links.
 
 ## Próximos limites a resolver
 

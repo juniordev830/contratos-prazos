@@ -36,9 +36,9 @@ def _reject_nonfinite_number(value: str) -> None:
     raise ValueError(f"número JSON não finito: {value}")
 
 
-def _read_catalog_bytes(target: Path) -> bytes:
+def _read_catalog_bytes(target: Path, *, require_single_link: bool = False) -> bytes:
     # Check the opened regular file and bound the actual read.
-    with os.fdopen(open_regular(target, os.O_RDONLY), "rb") as stream:
+    with os.fdopen(open_regular(target, os.O_RDONLY, require_single_link=require_single_link), "rb") as stream:
         if os.fstat(stream.fileno()).st_size > MAX_BYTES:
             raise ValueError("arquivo de contratos muito grande")
         raw = stream.read(MAX_BYTES + 1)
@@ -70,13 +70,24 @@ def _decode_contracts(raw: bytes) -> list[ContractRecord]:
     ])
 
 
-def load_contracts(path: Path | None = None) -> list[ContractRecord]:
-    target = path if path is not None else default_path()
+def _load_contracts(target: Path, *, require_single_link: bool = False) -> list[ContractRecord]:
     try:
-        raw = _read_catalog_bytes(target)
+        raw = _read_catalog_bytes(target, require_single_link=require_single_link)
     except FileNotFoundError:
         return []
     return _decode_contracts(raw)
+
+
+def load_contracts(path: Path | None = None) -> list[ContractRecord]:
+    return _load_contracts(path if path is not None else default_path())
+
+
+def _check_catalog_destination(target: Path) -> None:
+    # These names belong exclusively to the local writer-lock protocol. A
+    # replacement or backup at this destination could invalidate the lock.
+    name = target.name.rstrip(" .") if os.name == "nt" else target.name
+    if name.startswith(".") and name.lower().endswith(".lock"):
+        raise ValueError("nome reservado ao arquivo de trava; use outro destino")
 
 
 def validate_catalog_file(path: Path | None = None) -> int:
@@ -87,6 +98,7 @@ def validate_catalog_file(path: Path | None = None) -> int:
 
 def backup_contracts(destination: Path, path: Path | None = None) -> int:
     """Publish an exact, validated copy without replacing an existing file."""
+    _check_catalog_destination(destination)
     source = path if path is not None else default_path()
     raw = _read_catalog_bytes(source)
     catalog = _decode_contracts(raw)
@@ -97,6 +109,8 @@ def backup_contracts(destination: Path, path: Path | None = None) -> int:
 def save_contracts(records: list[ContractRecord], path: Path | None = None) -> int:
     catalog = validate_registry(records)
     target = path if path is not None else default_path()
+    _check_catalog_destination(target)
+    check_regular(target, allow_missing=True, require_single_link=True)
     document = {
         "version": SCHEMA,
         "contracts": [item.to_dict() for item in catalog],
@@ -123,7 +137,7 @@ def _write_atomic(target: Path, encoded: bytes, *, replace: bool) -> None:
             output.flush()
             os.fsync(output.fileno())
         if replace:
-            check_regular(target, allow_missing=True)
+            check_regular(target, allow_missing=True, require_single_link=True)
             os.replace(temporary, target)
         else:
             # The temporary file is on the same filesystem and fully written.
@@ -144,9 +158,10 @@ def update_contracts(
     """Read, modify and replace a catalog under one local writer lock."""
     requested = path if path is not None else default_path()
     target = requested.parent.resolve() / requested.name
+    _check_catalog_destination(target)
     target.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
-    check_regular(target, allow_missing=True)
+    check_regular(target, allow_missing=True, require_single_link=True)
     with exclusive_catalog(target):
-        updated = transform(load_contracts(target))
+        updated = transform(_load_contracts(target, require_single_link=True))
         save_contracts(updated, target)
         return updated

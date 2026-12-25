@@ -17,7 +17,9 @@ Controle de contratos, renovação e alertas de vencimento. core.py guarda a con
 | [src/contratos_prazos/core.py](../src/contratos_prazos/core.py) | Implementação | `Contrato`, `Contrato.__post_init__`, `proximos_vencimentos` |
 | [src/contratos_prazos/exporting.py](../src/contratos_prazos/exporting.py) | Implementação | `export_contracts` |
 | [src/contratos_prazos/records.py](../src/contratos_prazos/records.py) | Implementação | `parse_date`, `ContractRecord`, `ContractRecord.__post_init__`, `ContractRecord.to_dict`, `ContractRecord.from_dict`, `validate_registry`, `add_contract`, `remove_contract`, `renew_contract` |
-| [src/contratos_prazos/storage.py](../src/contratos_prazos/storage.py) | Implementação | `default_path`, `_reject_duplicate_keys`, `_reject_nonfinite_number`, `load_contracts`, `save_contracts` |
+| [src/contratos_prazos/_files.py](../src/contratos_prazos/_files.py) | Validação de arquivo regular, links e identidade | `check_regular`, `open_regular` |
+| [src/contratos_prazos/_locking.py](../src/contratos_prazos/_locking.py) | Trava vazia de link físico único para transações cooperativas | `exclusive_catalog` |
+| [src/contratos_prazos/storage.py](../src/contratos_prazos/storage.py) | Implementação | `default_path`, `_reject_duplicate_keys`, `_reject_nonfinite_number`, `load_contracts`, `save_contracts`, `update_contracts`, `backup_contracts` |
 
 ## Configuração e referências
 

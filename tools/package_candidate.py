@@ -3,6 +3,8 @@ from pathlib import Path
 from hashlib import sha256
 import argparse
 import json
+import os
+import stat
 import tomllib
 from zipfile import ZipFile, ZipInfo, ZIP_DEFLATED
 
@@ -21,19 +23,34 @@ FILES = (
 )
 
 
+def _read_source(name: str) -> bytes:
+    path = ROOT / name
+    if not path.is_file() or path.resolve() != path:
+        raise ValueError(f'expected regular source file: {name}')
+    flags = os.O_RDONLY | getattr(os, 'O_BINARY', 0)
+    flags |= getattr(os, 'O_NOFOLLOW', 0) | getattr(os, 'O_NONBLOCK', 0)
+    with os.fdopen(os.open(path, flags), 'rb') as source:
+        info = os.fstat(source.fileno())
+        if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
+            raise ValueError(f'expected regular source file with one link: {name}')
+        return source.read()
+
+
 def build(destination: Path) -> str:
-    version = tomllib.loads((ROOT / 'pyproject.toml').read_text('utf-8'))['project']['version']
-    entries = {name: (ROOT / name).read_bytes() for name in FILES}
+    entries = {name: _read_source(name) for name in FILES}
+    version = tomllib.loads(entries['pyproject.toml'].decode('utf-8'))['project']['version']
     entries['MANIFEST.json'] = (json.dumps({
         'version': version, 'status': 'internal-source-candidate',
         'sha256': {name: sha256(data).hexdigest() for name, data in sorted(entries.items())},
     }, sort_keys=True, indent=2) + '\n').encode('utf-8')
-    with ZipFile(destination, 'x', compression=ZIP_DEFLATED, compresslevel=9) as bundle:
-        for name, data in sorted(entries.items()):
-            info = ZipInfo(name, (2020, 1, 1, 0, 0, 0))
-            info.create_system = 3
-            info.external_attr = 0o100644 << 16
-            bundle.writestr(info, data, compress_type=ZIP_DEFLATED, compresslevel=9)
+    flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, 'O_BINARY', 0)
+    with os.fdopen(os.open(destination, flags, 0o600), 'wb') as target:
+        with ZipFile(target, 'w', compression=ZIP_DEFLATED, compresslevel=9) as bundle:
+            for name, data in sorted(entries.items()):
+                info = ZipInfo(name, (2020, 1, 1, 0, 0, 0))
+                info.create_system = 3
+                info.external_attr = 0o100644 << 16
+                bundle.writestr(info, data, compress_type=ZIP_DEFLATED, compresslevel=9)
     return sha256(destination.read_bytes()).hexdigest()
 
 

@@ -12,7 +12,10 @@ PYTHONPATH=src python -m contratos_prazos.cli --help
 ```
 
 No PowerShell, use `$env:PYTHONPATH = 'src'` antes do último comando.
-O destino do ZIP deve ser novo. O manifest contém SHA-256 de cada arquivo.
+O destino do ZIP deve ser novo e é aberto com modo 0600 (ou mais restrito)
+em POSIX. Fontes com links simbólicos ou físicos são recusadas; não faça
+o empacotamento em checkout ou diretório de destino controlado por terceiros.
+O manifest contém SHA-256 de cada arquivo.
 Dois pacotes no mesmo ambiente, com fontes idênticas, devem ter SHA-256 igual.
 Não se afirma identidade entre versões distintas da biblioteca de compressão.
 
@@ -24,11 +27,16 @@ esta atualização mantém o esquema 1. Não sobrescreva o catálogo ativo duran
 ## Proteção operacional
 
 O catálogo e seu arquivo de trava devem ser arquivos regulares, não links simbólicos,
-FIFOs ou dispositivos. Os novos catálogos e backups têm modo 0600 em POSIX; não há
-garantia equivalente de ACL no Windows. Use pastas locais privadas cujo conteúdo não
+FIFOs ou dispositivos. Para gravações, o catálogo e a trava devem possuir
+um único link físico; a trava deve estar vazia. Nomes no formato
+`.<nome>.lock` não podem receber catálogos ou backups. Links físicos para
+catálogos ainda permitem consultas/backup independente, mas não edição.
+Os novos catálogos, backups, travas e ZIPs têm modo 0600 em POSIX (ou
+mais restrito); não há garantia equivalente de ACL no Windows. Use pastas locais privadas cujo conteúdo não
 possa ser alterado por outras contas; não confie nos caminhos de terceiros.
 Diretórios ancestrais, permissões já existentes, editores externos, rede/sincronização,
-substituição hostil concorrente no Windows e criptografia estão fora desta garantia.
+substituição concorrente hostil (a verificação de identidade não é uma operação
+atômica com a abertura ou troca do nome) e criptografia estão fora desta garantia.
 Falhas do sistema de arquivos não reproduzem caminhos no diagnóstico da CLI.
 
 O ZIP contém somente fontes de execução e documentação. A suíte de testes e o

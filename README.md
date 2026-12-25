@@ -33,8 +33,8 @@ flowchart TD
         end
         subgraph files ["PERSISTÊNCIA LOCAL"]
             storage("Leitura e gravação atômica<br/>storage.py")
-            lock("Bloqueio da transação<br/>_locking.py")
-            filesCheck("Arquivos regulares<br/>_files.py")
+            lock("Trava exclusiva vazia<br/>_locking.py")
+            filesCheck("Arquivos regulares e identidade<br/>_files.py")
             catalog[("Catálogo<br/>JSON")]
             storage -->|"bloqueia nas alterações"| lock
             storage -->|"abre com verificação"| filesCheck
@@ -280,8 +280,15 @@ trava por catálogo para evitar que dois comandos sobrescrevam o trabalho
 um do outro. Se estiver ocupado por mais de três segundos, o comando
 retorna erro sem gravar; basta tentar de novo. O arquivo vazio
 `.contratos.json.lock` (nome derivado do catálogo) é normal: não o apague
-durante o uso. Consultas e simulações não o criam. A trava não coordena
-editores externos, versões antigas ou pastas sincronizadas pela rede.
+durante o uso. Consultas e simulações não o criam. A trava precisa continuar
+vazia e com um único link físico. Nomes no formato `.<nome>.lock` são
+reservados: operações de escrita e destinos de backup não podem usá-los.
+As mutações também recusam catálogos com múltiplos hard links, inclusive
+se detectados antes da substituição final: cada nome poderia permanecer com
+uma versão divergente, incluindo contratos já excluídos no outro nome.
+Consultas e backups independentes continuam permitidos; para editar, crie
+uma cópia validada em destino novo. A trava não coordena editores externos,
+versões antigas ou pastas sincronizadas pela rede.
 Veja a [especificação](docs/specs/001-gravacoes-concorrentes.md).
 
 ### Candidato versionado e proteção dos arquivos
@@ -289,6 +296,9 @@ Veja a [especificação](docs/specs/001-gravacoes-concorrentes.md).
 Veja o [guia de distribuição interna 0.1.1](docs/DISTRIBUICAO.md) para construir
 um ZIP somente de fontes com manifest verificável, testar em diretório limpo e reverter.
 O catálogo e a trava precisam ser arquivos regulares, não links simbólicos ou FIFOs.
-Em POSIX, novos catálogos, travas e backups são privados (modo 0600); no Windows,
-configure permissões da pasta. O JSON continua sem criptografia e a licença autoral
+A abertura compara a identidade do descritor com o caminho e rejeita mudanças
+detectadas, mas não oferece isolamento contra pastas hostis. Em POSIX, novos
+catálogos, travas, backups e ZIPs são privados (modo 0600 ou mais restrito);
+no Windows, configure permissões da pasta. O empacotador recusa arquivos
+fonte ligados simbolicamente ou por hard link. O JSON continua sem criptografia e a licença autoral
 continua indefinida. O candidato não constitui autorização para distribuição comercial.

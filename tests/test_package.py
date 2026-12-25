@@ -41,3 +41,56 @@ def test_source_candidate_runs_clean_cli(tmp_path):
     cli('renew', 'DEMO01', '--dry-run')
     assert catalog.read_bytes() == backup.read_bytes() == before
     assert 'DEMO01' in cli('list')
+    if os.name == 'posix':
+        alias = tmp_path / 'alias.json'
+        os.link(catalog, alias)
+        rejection = subprocess.run(
+            [sys.executable, '-m', 'contratos_prazos.cli', '--data', str(alias), 'remove', 'DEMO01'],
+            cwd=extracted,
+            env={**os.environ, 'PYTHONPATH': str(extracted / 'src'), 'PYTHONUTF8': '1'},
+            capture_output=True, encoding='utf-8', timeout=15,
+        )
+        assert rejection.returncode == 2
+        assert 'links físicos' in rejection.stderr
+        assert not rejection.stdout
+        assert catalog.read_bytes() == alias.read_bytes() == before
+        assert os.path.samefile(catalog, alias)
+
+
+@pytest.mark.skipif(sys.version_info < (3, 11) or os.name != 'posix', reason='POSIX permissions and links; tomllib')
+def test_package_private_mode_and_rejects_linked_sources(tmp_path, monkeypatch):
+    import importlib.util
+    import stat
+
+    spec = importlib.util.spec_from_file_location('candidate', ROOT / 'tools/package_candidate.py')
+    candidate = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(candidate)
+
+    archive = tmp_path / 'private.zip'
+    previous_umask = os.umask(0o022)
+    try:
+        candidate.build(archive)
+    finally:
+        os.umask(previous_umask)
+    assert stat.S_IMODE(archive.stat().st_mode) == 0o600
+    before = archive.read_bytes()
+    with pytest.raises(FileExistsError):
+        candidate.build(archive)
+    assert archive.read_bytes() == before
+
+    fake_root = tmp_path / 'fake'
+    fake_root.mkdir()
+    (fake_root / 'pyproject.toml').write_text('[project]\nversion = "0.1.1"\n', encoding='utf-8')
+    private = tmp_path / 'private-fixture.txt'
+    private.write_bytes(b'SYNTHETIC_PRIVATE_FILE')
+    linked = fake_root / 'README.md'
+    monkeypatch.setattr(candidate, 'ROOT', fake_root)
+    monkeypatch.setattr(candidate, 'FILES', ('README.md', 'pyproject.toml'))
+    for create_link in (lambda: linked.symlink_to(private), lambda: os.link(private, linked)):
+        create_link()
+        output = tmp_path / 'blocked.zip'
+        with pytest.raises(ValueError, match='regular'):
+            candidate.build(output)
+        assert not output.exists()
+        assert private.read_bytes() == b'SYNTHETIC_PRIVATE_FILE'
+        linked.unlink()
