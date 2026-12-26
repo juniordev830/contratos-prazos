@@ -12,7 +12,7 @@ from .records import (
     ContractRecord, parse_date, add_contract, remove_contract,
     renew_contract, search_contracts, contract_status, registry_summary,
 )
-from .storage import backup_contracts, load_contracts, update_contracts, validate_catalog_file
+from .storage import backup_contracts, encode_catalog, load_contracts, update_contracts, validate_catalog_file
 from .exporting import export_contracts
 
 
@@ -140,6 +140,7 @@ def main(argv: list[str] | None = None) -> int:
             updated = renew(entries) if args.dry_run else update_contracts(renew, args.data)
             item = next(item for item in updated if item.id == args.id)
             if args.dry_run:
+                encode_catalog(updated)
                 original = next(item for item in entries if item.id == args.id)
                 print(
                     f"Simulação sem gravação: {item.id}; "
@@ -156,6 +157,7 @@ def main(argv: list[str] | None = None) -> int:
 
             if args.dry_run:
                 remaining = remove(entries)
+                encode_catalog(remaining)
                 print(f"Simulação sem gravação: {args.id} seria excluído; "
                       f"contratos restantes: {len(remaining)}")
             else:
