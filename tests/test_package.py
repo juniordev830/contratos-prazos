@@ -41,6 +41,9 @@ def test_source_candidate_runs_clean_cli(tmp_path):
     cli('renew', 'DEMO01', '--dry-run')
     assert catalog.read_bytes() == backup.read_bytes() == before
     assert 'DEMO01' in cli('list')
+    counts = json.loads(cli('summary', '--counts-only', '--as-of', '2040-01-01'))
+    assert counts == {'total': 1, 'active': 1, 'due': 0, 'expired': 0, 'renewals': 0}
+    assert catalog.read_bytes() == before
     if os.name == 'posix':
         alias = tmp_path / 'alias.json'
         os.link(catalog, alias)

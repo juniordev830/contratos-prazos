@@ -25,7 +25,7 @@ flowchart TD
     subgraph MAPA["Fluxo do projeto"]
         subgraph interface ["TERMINAL"]
             cli("Comandos e opções<br/>cli.py")
-            export("Consultas JSON ou CSV<br/>exporting.py")
+            export("Consultas JSON ou CSV e resumo<br/>exporting.py · cli.py")
             cli -->|"exporta consultas"| export
         end
         subgraph domain ["REGRAS DOS CONTRATOS"]
@@ -159,7 +159,12 @@ passados se estiverem na seleção e não modifica o catálogo. Sem
 Para integrar o resumo com outro programa, use `summary --json`. Ele retorna
 apenas contagens, total em centavos e próximo vencimento (ou `null`), sem
 identificadores, nomes ou anotações. Os filtros do resumo continuam valendo.
-Não combine `--json` com `--by-month-json`.
+Para compartilhar apenas contagens por situação e o total de renovações, use
+`summary --counts-only`. A saída JSON contém somente `total`, `active`,
+`due`, `expired` e `renewals`, sem valores monetários, datas ou campos
+individuais. Com uma seleção vazia, todas as contagens são zero. Os filtros
+continuam valendo e o catálogo não muda. Contagens ainda podem revelar atividade.
+As opções `--json`, `--by-month-json` e `--counts-only` são mutuamente exclusivas.
 
 Em todos os modos, `summary --query suporte` restringe a agregação aos contratos
 que correspondem ao mesmo filtro de título, contraparte ou ID de `list` e
