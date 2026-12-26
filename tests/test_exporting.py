@@ -153,3 +153,27 @@ def test_summary_without_contract_amounts_keeps_other_totals(tmp_path):
     assert "Total em centavos" not in text.stdout
     assert "Contratos: 1" in text.stdout
     assert path.read_bytes() == before
+
+
+def test_summary_counts_only_omits_dates_and_amounts(tmp_path):
+    path = tmp_path / "catalog.json"
+    save_contracts([
+        contract(title="Fixture privada"),
+        contract("other", title="Outro", expiration=date(2027, 1, 1)),
+    ], path)
+    before = path.read_bytes()
+    base = ("summary", "--as-of", TODAY.isoformat(), "--query", "fixture")
+    result = run_cli(path, *base, "--counts-only")
+    assert result.returncode == 0, result.stderr
+    assert json.loads(result.stdout) == {
+        "total": 1, "active": 0, "due": 1, "expired": 0, "renewals": 0,
+    }
+    empty = run_cli(path, "summary", "--counts-only", "--query", "absent")
+    assert empty.returncode == 0
+    assert json.loads(empty.stdout) == dict.fromkeys(
+        ("total", "active", "due", "expired", "renewals"), 0
+    )
+    for incompatible in ("--json", "--by-month-json"):
+        invalid = run_cli(path, "summary", "--counts-only", incompatible)
+        assert invalid.returncode == 2 and not invalid.stdout
+    assert path.read_bytes() == before
