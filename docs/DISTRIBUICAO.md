@@ -37,7 +37,11 @@ possa ser alterado por outras contas; não confie nos caminhos de terceiros.
 Diretórios ancestrais, permissões já existentes, editores externos, rede/sincronização,
 substituição concorrente hostil (a verificação de identidade não é uma operação
 atômica com a abertura ou troca do nome) e criptografia estão fora desta garantia.
-Falhas do sistema de arquivos não reproduzem caminhos no diagnóstico da CLI.
+A atualização verifica os bytes atuais antes de publicar; mudanças externas
+já observáveis nesse momento interrompem a escrita. Ainda pode ocorrer uma
+troca externa entre a verificação e a substituição, por isso use a trava
+cooperativa em todos os escritores. Falhas do sistema de arquivos não
+reproduzem caminhos no diagnóstico da CLI.
 
 O ZIP contém somente fontes de execução e documentação. A suíte de testes e o
 empacotador ficam no repositório original; execute `pytest -q` a partir do clone.

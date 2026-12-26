@@ -32,7 +32,7 @@ flowchart TD
             records("Validação e vencimentos<br/>records.py")
         end
         subgraph files ["PERSISTÊNCIA LOCAL"]
-            storage("Leitura e gravação atômica<br/>storage.py")
+            storage("Leitura, conferência e gravação<br/>storage.py")
             lock("Trava exclusiva vazia<br/>_locking.py")
             filesCheck("Arquivos regulares e identidade<br/>_files.py")
             catalog[("Catálogo<br/>JSON")]
@@ -287,8 +287,14 @@ As mutações também recusam catálogos com múltiplos hard links, inclusive
 se detectados antes da substituição final: cada nome poderia permanecer com
 uma versão divergente, incluindo contratos já excluídos no outro nome.
 Consultas e backups independentes continuam permitidos; para editar, crie
-uma cópia validada em destino novo. A trava não coordena editores externos,
-versões antigas ou pastas sincronizadas pela rede.
+uma cópia validada em destino novo. Antes de substituir o JSON, a atualização
+compara seus bytes com os que leu sob a trava. Se outro programa já tiver
+modificado, criado ou removido o arquivo, a operação recusa a gravação;
+confira o catálogo antes de tentar novamente. Essa conferência não é atômica
+com a substituição: a trava não coordena editores externos, versões antigas
+ou pastas sincronizadas pela rede. A API de baixo nível `save_contracts`
+continua substituindo deliberadamente o arquivo; para editar um catálogo
+compartilhado entre CLI e biblioteca, use `update_contracts`.
 Veja a [especificação](docs/specs/001-gravacoes-concorrentes.md).
 
 ### Candidato versionado e proteção dos arquivos

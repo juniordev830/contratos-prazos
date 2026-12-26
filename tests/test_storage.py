@@ -77,3 +77,49 @@ def test_refuses_unknown_catalog_fields_without_replacing_original(tmp_path):
         update_contracts(lambda entries: renew_contract(entries, "first"), file)
 
     assert file.read_bytes() == original
+
+
+@pytest.mark.parametrize("change", ["replace", "edit", "delete", "create"])
+def test_external_change_during_update_is_not_overwritten(tmp_path, change):
+    file = tmp_path / "contracts.json"
+    if change != "create":
+        save_contracts([example()], file)
+    external = b'{"version":1,"contracts":[]}\n'
+
+    def transform(entries):
+        if change == "delete":
+            file.unlink()
+        elif change == "replace":
+            replacement = tmp_path / "replacement"
+            replacement.write_bytes(external)
+            replacement.replace(file)
+        else:
+            file.write_bytes(external)
+        return [example()]
+
+    with pytest.raises(ValueError, match="catálogo alterado durante a gravação"):
+        update_contracts(transform, file)
+    if change == "delete":
+        assert not file.exists()
+    else:
+        assert file.read_bytes() == external
+    assert not list(tmp_path.glob(".contratos-*.tmp"))
+
+
+def test_external_edit_while_staging_catalog_aborts(tmp_path, monkeypatch):
+    from contratos_prazos import storage
+
+    file = tmp_path / "contracts.json"
+    save_contracts([example()], file)
+    changed = b'{"version":1,"contracts":[]}\n'
+    real_fsync = storage.os.fsync
+
+    def sync_with_external_edit(fd):
+        real_fsync(fd)
+        file.write_bytes(changed)
+
+    monkeypatch.setattr(storage.os, "fsync", sync_with_external_edit)
+    with pytest.raises(ValueError, match="catálogo alterado durante a gravação"):
+        update_contracts(lambda entries: renew_contract(entries, "first"), file)
+    assert file.read_bytes() == changed
+    assert not list(tmp_path.glob(".contratos-*.tmp"))
