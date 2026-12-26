@@ -182,6 +182,12 @@ Se houver campos adicionais, o programa recusa o arquivo sem regravá-lo,
 para não apagar informações de outra ferramenta silenciosamente. Chaves JSON
 duplicadas também são recusadas; o diagnóstico não repete o nome da chave
 nem seus possíveis caracteres de controle.
+Títulos e contrapartes são campos de uma única linha: caracteres de controle
+C0/C1, DEL e separadores Unicode de linha/parágrafo (U+2028/U+2029)
+são recusados. Catálogos antigos com esses caracteres exigem correção
+manual em uma cópia; nenhuma regravação automática é feita. Observações
+multilinha continuam permitidas. Identificadores inválidos em renovação
+ou exclusão são recusados sem repetir o texto digitado no diagnóstico.
 
 Para verificar um catálogo ou backup existente antes de usá-lo, execute
 `python -m contratos_prazos.cli --data copia.json validate`. O comando
