@@ -107,8 +107,15 @@ def backup_contracts(destination: Path, path: Path | None = None) -> int:
 
 
 def save_contracts(records: list[ContractRecord], path: Path | None = None) -> int:
-    catalog = validate_registry(records)
     target = path if path is not None else default_path()
+    return _save_contracts(records, target)
+
+
+def _save_contracts(
+    records: list[ContractRecord], target: Path, *,
+    before_replace: Callable[[], None] | None = None,
+) -> int:
+    catalog = validate_registry(records)
     _check_catalog_destination(target)
     check_regular(target, allow_missing=True, require_single_link=True)
     document = {
@@ -120,11 +127,14 @@ def save_contracts(records: list[ContractRecord], path: Path | None = None) -> i
         raise ValueError("catálogo excede 1 MB")
     target.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
 
-    _write_atomic(target, encoded, replace=True)
+    _write_atomic(target, encoded, replace=True, before_replace=before_replace)
     return len(catalog)
 
 
-def _write_atomic(target: Path, encoded: bytes, *, replace: bool) -> None:
+def _write_atomic(
+    target: Path, encoded: bytes, *, replace: bool,
+    before_replace: Callable[[], None] | None = None,
+) -> None:
     temporary: str | None = None
     try:
         with NamedTemporaryFile(
@@ -138,6 +148,8 @@ def _write_atomic(target: Path, encoded: bytes, *, replace: bool) -> None:
             os.fsync(output.fileno())
         if replace:
             check_regular(target, allow_missing=True, require_single_link=True)
+            if before_replace is not None:
+                before_replace()
             os.replace(temporary, target)
         else:
             # The temporary file is on the same filesystem and fully written.
@@ -162,6 +174,22 @@ def update_contracts(
     target.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
     check_regular(target, allow_missing=True, require_single_link=True)
     with exclusive_catalog(target):
-        updated = transform(_load_contracts(target, require_single_link=True))
-        save_contracts(updated, target)
+        original = _snapshot(target)
+        updated = transform(_decode_contracts(original) if original is not None else [])
+
+        def verify_snapshot() -> None:
+            if _snapshot(target) != original:
+                raise ValueError("catálogo alterado durante a gravação; confira os dados e tente novamente")
+
+        _save_contracts(updated, target, before_replace=verify_snapshot)
         return updated
+
+
+def _snapshot(target: Path) -> bytes | None:
+    # Compare exact, bounded bytes, distinguishing an absent file from an empty
+    # valid catalog. This detects external edits already visible before replace;
+    # it cannot make the check-and-replace atomic against noncooperating writers.
+    try:
+        return _read_catalog_bytes(target, require_single_link=True)
+    except FileNotFoundError:
+        return None
