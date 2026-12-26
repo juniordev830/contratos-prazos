@@ -111,13 +111,9 @@ def save_contracts(records: list[ContractRecord], path: Path | None = None) -> i
     return _save_contracts(records, target)
 
 
-def _save_contracts(
-    records: list[ContractRecord], target: Path, *,
-    before_replace: Callable[[], None] | None = None,
-) -> int:
+def encode_catalog(records: list[ContractRecord]) -> bytes:
+    """Validate and serialize the canonical representation without writing."""
     catalog = validate_registry(records)
-    _check_catalog_destination(target)
-    check_regular(target, allow_missing=True, require_single_link=True)
     document = {
         "version": SCHEMA,
         "contracts": [item.to_dict() for item in catalog],
@@ -125,10 +121,20 @@ def _save_contracts(
     encoded = (json.dumps(document, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
     if len(encoded) > MAX_BYTES:
         raise ValueError("catálogo excede 1 MB")
+    return encoded
+
+
+def _save_contracts(
+    records: list[ContractRecord], target: Path, *,
+    before_replace: Callable[[], None] | None = None,
+) -> int:
+    encoded = encode_catalog(records)
+    _check_catalog_destination(target)
+    check_regular(target, allow_missing=True, require_single_link=True)
     target.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
 
     _write_atomic(target, encoded, replace=True, before_replace=before_replace)
-    return len(catalog)
+    return len(records)
 
 
 def _write_atomic(

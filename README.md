@@ -100,7 +100,12 @@ completo de um novo arquivo `contratos.json` dentro dela.
 
 Com `remove ID --dry-run`, confira a exclusão e a quantidade de contratos
 restantes sem gravar. A prévia aceita a mesma proteção de vencimento do
-comando real, mas não reserva a operação.
+comando real, mas não reserva a operação. Ambas as prévias (`renew` e
+`remove`) validam também o limite de 1 MB do JSON que seria gravado,
+usando a mesma serialização da escrita efetiva. Isso evita confirmar uma
+simulação cujo catálogo compacto de entrada cabe no limite, mas cujo
+formato completo de saída não cabe. A prévia não testa permissões de
+escrita e não substitui a validação sob trava.
 
 Para excluir somente se o vencimento não mudou desde sua consulta, use
 `remove ID --if-expires-on AAAA-MM-DD`. Se a data atual for diferente,

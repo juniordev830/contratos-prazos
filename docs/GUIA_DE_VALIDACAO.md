@@ -19,6 +19,9 @@ Os exemplos devem usar entradas fictícias. Registrar explicitamente o que foi d
 Validar prazo de renovação, vencimentos em ano bissexto, data invertida, número de centavos inválido, arquivo JSON truncado e duplicidade de ID. Testar também catálogos com
 hard links (inclusive criados durante a transação), trava não vazia ou
 com alias físico, nomes reservados e pacote fonte privado sem links.
+Verificar também as prévias de renovação e exclusão de um catálogo
+compacto válido que excederia 1 MB após a serialização canônica: ambos
+os comandos devem recusar sem gravar nem criar uma trava.
 
 ## Próximos limites a resolver
 

@@ -4,6 +4,8 @@ from pathlib import Path
 import subprocess
 import sys
 
+import pytest
+
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -113,3 +115,36 @@ def test_remove_preview_respects_expiration_and_does_not_write(tmp_path):
     assert path.read_bytes() == before
     assert path.stat().st_mtime_ns == mtime
     assert command(path, "remove", "demo01", "--if-expires-on", "2026-12-31").returncode == 0
+
+
+@pytest.mark.parametrize("operation", [("renew", "item0", "--days", "1"), ("remove", "item0")])
+def test_previews_reject_catalog_that_would_exceed_serialized_limit(tmp_path, operation):
+    import json
+
+    path = tmp_path / "compact.json"
+    # A legacy compact catalog fits on disk, but the canonical write adds
+    # indentation and default fields. Both mutation previews must reject it.
+    records = [
+        {"id": f"item{i}", "title": "Fictício", "counterparty": "Empresa",
+         "started_on": "2026-01-01", "expires_on": "2027-01-01",
+         "notes": "x" * 820}
+        for i in range(1000)
+    ]
+    raw = json.dumps({"version": 1, "contracts": records},
+                     separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+    assert len(raw) < 1_000_000
+    path.write_bytes(raw)
+    assert command(path, "validate").returncode == 0
+    before = set(tmp_path.iterdir())
+    preview = command(path, *operation, "--dry-run")
+    assert preview.returncode == 2
+    assert not preview.stdout
+    assert "1 MB" in preview.stderr
+    assert path.read_bytes() == raw
+    assert set(tmp_path.iterdir()) == before
+
+    actual = command(path, *operation)
+    assert actual.returncode == 2
+    assert not actual.stdout
+    assert "1 MB" in actual.stderr
+    assert path.read_bytes() == raw
