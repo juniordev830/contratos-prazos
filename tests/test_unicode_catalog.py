@@ -68,3 +68,36 @@ def test_duplicate_json_key_diagnostic_does_not_echo_untrusted_text(tmp_path):
         assert "\x1b" not in result.stderr
         assert path.read_bytes() == original
         assert not backup.exists()
+
+
+@pytest.mark.parametrize("field", ["title", "counterparty"])
+@pytest.mark.parametrize("separator", ["\x7f", "\x85", "\x9b", "\u2028", "\u2029"])
+def test_catalog_rejects_ambiguous_single_line_fields(tmp_path, field, separator):
+    path = tmp_path / "catalogo.json"
+    backup = tmp_path / "copia.json"
+    item = dict(id="FICTICIO", title="Título fictício", counterparty="Contraparte inventada",
+                started_on="2040-01-01", expires_on="2040-02-01", renewal_days=2)
+    item[field] = "PRIVATE-SYNTHETIC" + separator + "suffix"
+    original = json.dumps(dict(version=1, contracts=[item])).encode("ascii")
+    path.write_bytes(original)
+    for flags in (("list",), ("backup", str(backup)), ("renew", "FICTICIO")):
+        result = run_cli(path, *flags)
+        assert result.returncode == 2
+        assert result.stdout == ""
+        assert "PRIVATE-SYNTHETIC" not in result.stderr
+        assert path.read_bytes() == original
+        assert not backup.exists()
+
+
+@pytest.mark.parametrize("command", ["renew", "remove"])
+def test_invalid_lookup_identifier_does_not_echo_terminal_control(tmp_path, command):
+    path = tmp_path / "catalogo.json"
+    assert run_cli(path, "add", "FICTICIO", "Contrato fictício", "Empresa fictícia",
+                   "2040-01-01", "2040-02-01", "10").returncode == 0
+    original = path.read_bytes()
+    result = run_cli(path, command, "PRIVATE-SYNTHETIC\x1b[2J", "--dry-run")
+    assert result.returncode == 2
+    assert not result.stdout
+    assert "PRIVATE-SYNTHETIC" not in result.stderr
+    assert "\x1b" not in result.stderr
+    assert path.read_bytes() == original

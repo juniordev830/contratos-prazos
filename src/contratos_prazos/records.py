@@ -11,6 +11,11 @@ MAX_RECORDS = 3000
 _ID = re.compile(r"^[A-Za-z0-9_-]{1,50}$")
 
 
+def _validate_id(value: str) -> None:
+    if not isinstance(value, str) or not _ID.fullmatch(value):
+        raise ValueError("id inválido")
+
+
 def _check_utf8(text: str, label: str) -> None:
     try:
         text.encode("utf-8")
@@ -40,13 +45,12 @@ class ContractRecord:
     notes: str = ""
 
     def __post_init__(self) -> None:
-        if not isinstance(self.id, str) or not _ID.fullmatch(self.id):
-            raise ValueError("id inválido")
+        _validate_id(self.id)
         for name, text in (("título", self.title), ("contraparte", self.counterparty)):
             if not isinstance(text, str) or not text.strip() or len(text.strip()) > 160:
                 raise ValueError(f"{name} inválido")
-            if any(ord(char) < 32 for char in text):
-                raise ValueError(f"{name} contém caracteres de controle")
+            if any(ord(char) < 32 or 0x7F <= ord(char) <= 0x9F or char in "\u2028\u2029" for char in text):
+                raise ValueError(f"{name} contém caracteres de controle ou separadores de linha")
             _check_utf8(text, name)
         if type(self.started_on) is not date or type(self.expires_on) is not date:
             raise ValueError("datas precisam ser instâncias date")
@@ -133,6 +137,7 @@ def _check_expected_expiration(
 def remove_contract(
     records: list[ContractRecord], contract_id: str, *, expected_expiration: date | None = None,
 ) -> list[ContractRecord]:
+    _validate_id(contract_id)
     existing = validate_registry(records)
     target = next((item for item in existing if item.id == contract_id), None)
     if target is None:
@@ -145,6 +150,7 @@ def renew_contract(
     records: list[ContractRecord], contract_id: str, days: int | None = None, *,
     expected_expiration: date | None = None,
 ) -> list[ContractRecord]:
+    _validate_id(contract_id)
     existing = validate_registry(records)
     target = next((item for item in existing if item.id == contract_id), None)
     if target is None:

@@ -7,3 +7,10 @@
 - O diagnóstico indica apenas o campo afetado, sem o valor; a origem não
   muda. Acentos, caracteres suplementares e quebras de linha nas observações
   continuam aceitos. Datas, prazos e formato JSON não mudam.
+
+- Título e contraparte, exibidos em uma linha por registro, recusam C0, DEL,
+  C1 e U+2028/U+2029 antes de qualquer normalização. Catálogos anteriores com
+  esses caracteres são rejeitados sem alteração. Observações ainda podem
+  conter quebras de linha.
+- Um identificador de consulta inválido em renovação ou exclusão recebe
+  diagnóstico genérico antes da busca, sem reproduzir o valor digitado.
