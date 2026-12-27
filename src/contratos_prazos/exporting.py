@@ -9,6 +9,17 @@ from datetime import date
 from .records import ContractRecord, contract_status, search_contracts
 
 
+# Unicode Bidi_Control: expose directional overrides/isolates in human-readable
+# outputs without changing stored text or ordinary multilingual characters.
+_BIDI_ESCAPES = {code: f"\\u{code:04x}" for code in (
+    0x061C, 0x200E, 0x200F, *range(0x202A, 0x202F), *range(0x2066, 0x206A),
+)}
+
+
+def visible_text(value: str) -> str:
+    return value.translate(_BIDI_ESCAPES)
+
+
 def export_contracts(
     records: list[ContractRecord], today: date, *, format: str = "json",
     status: str = "all", query: str = "", days: int = 30,
@@ -45,10 +56,12 @@ def export_contracts(
     for row in rows:
         # Quoting alone does not stop spreadsheet formula evaluation. Preserve
         # numeric values, but export formula-like user text as literal text.
-        safe = {
-            key: "'" + value if isinstance(value, str) and
-            (value.lstrip().startswith(("=", "+", "-", "@")) or value.startswith(("\t", "\r", "\n")))
-            else value for key, value in row.items()
-        }
+        safe = {}
+        for key, value in row.items():
+            if isinstance(value, str):
+                value = visible_text(value)
+                if value.lstrip().startswith(("=", "+", "-", "@")) or value.startswith(("\t", "\r", "\n")):
+                    value = "'" + value
+            safe[key] = value
         writer.writerow(safe)
     return output.getvalue()

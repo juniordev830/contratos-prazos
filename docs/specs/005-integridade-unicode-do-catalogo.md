@@ -14,3 +14,7 @@
   conter quebras de linha.
 - Um identificador de consulta inválido em renovação ou exclusão recebe
   diagnóstico genérico antes da busca, sem reproduzir o valor digitado.
+
+## Visualização de texto
+
+A listagem no terminal e o CSV devem representar caracteres Unicode Bidi_Control como sequências visíveis `\uXXXX`, preservando o conteúdo restante. O CSV continua protegendo fórmulas. O catálogo, backups e valores JSON decodificados preservam o original; esta proteção não é anonimização nem substitui a validação do consumidor JSON.
