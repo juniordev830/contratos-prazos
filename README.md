@@ -32,7 +32,7 @@ flowchart TD
             records("Validação e vencimentos<br/>records.py")
         end
         subgraph files ["PERSISTÊNCIA LOCAL"]
-            storage("Leitura, conferência e gravação<br/>storage.py")
+            storage("Leitura com conferência de identidade e escrita<br/>storage.py")
             lock("Trava exclusiva vazia<br/>_locking.py")
             filesCheck("Arquivos regulares e identidade<br/>_files.py")
             catalog[("Catálogo<br/>JSON")]
@@ -207,7 +207,9 @@ ou inválido. Um catálogo válido com zero contratos passa normalmente.
 
 Para criar um backup manual, use um destino novo em pasta privada já existente.
 O comando valida o catálogo e copia seus bytes sem escrever na origem nem
-substituir o destino. Consulte a cópia com `--data`, sem restaurá-la sobre
+substituir o destino. Consultas, validações e backups recusam mudanças
+detectadas durante a leitura (incluindo substituição antes da abertura e
+desaparecimento após a inspeção inicial), sem publicar cópia parcial. Consulte a cópia com `--data`, sem restaurá-la sobre
 o catálogo ativo:
 
 ```bash
@@ -318,8 +320,11 @@ Veja a [especificação](docs/specs/001-gravacoes-concorrentes.md).
 Veja o [guia de distribuição interna 0.1.1](docs/DISTRIBUICAO.md) para construir
 um ZIP somente de fontes com manifest verificável, testar em diretório limpo e reverter.
 O catálogo e a trava precisam ser arquivos regulares, não links simbólicos ou FIFOs.
-A abertura compara a identidade do descritor com o caminho e rejeita mudanças
-detectadas, mas não oferece isolamento contra pastas hostis. Em POSIX, novos
+A leitura compara identidade, tamanho, número de links e metadados de
+modificação antes da abertura, no descritor antes/depois e no caminho final.
+Erros detectados permitem nova tentativa com a origem estável; isso não
+constitui snapshot atômico contra escritores externos nem oferece isolamento
+contra pastas hostis. Em POSIX, novos
 catálogos, travas, backups e ZIPs são privados (modo 0600 ou mais restrito);
 no Windows, configure permissões da pasta. O empacotador recusa arquivos
 fonte ligados simbolicamente ou por hard link. O JSON continua sem criptografia e a licença autoral

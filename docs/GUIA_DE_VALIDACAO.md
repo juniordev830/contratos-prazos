@@ -19,6 +19,10 @@ Os exemplos devem usar entradas fictícias. Registrar explicitamente o que foi d
 Validar prazo de renovação, vencimentos em ano bissexto, data invertida, número de centavos inválido, arquivo JSON truncado e duplicidade de ID. Testar também catálogos com
 hard links (inclusive criados durante a transação), trava não vazia ou
 com alias físico, nomes reservados e pacote fonte privado sem links.
+Com dados fictícios, simular troca do catálogo antes da abertura, alteração
+durante a leitura e desaparecimento após a inspeção: consulta, validação e
+backup devem recusar inconsistências detectadas sem expor o caminho nem
+criar saída parcial.
 Verificar também as prévias de renovação e exclusão de um catálogo
 compacto válido que excederia 1 MB após a serialização canônica: ambos
 os comandos devem recusar sem gravar nem criar uma trava.

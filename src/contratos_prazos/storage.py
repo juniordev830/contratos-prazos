@@ -36,14 +36,33 @@ def _reject_nonfinite_number(value: str) -> None:
     raise ValueError(f"número JSON não finito: {value}")
 
 
+def _read_identity(info: os.stat_result) -> tuple:
+    return (info.st_dev, info.st_ino, info.st_mode, info.st_nlink,
+            info.st_size, info.st_mtime_ns, info.st_ctime_ns)
+
+
 def _read_catalog_bytes(target: Path, *, require_single_link: bool = False) -> bytes:
-    # Check the opened regular file and bound the actual read.
-    with os.fdopen(open_regular(target, os.O_RDONLY, require_single_link=require_single_link), "rb") as stream:
-        if os.fstat(stream.fileno()).st_size > MAX_BYTES:
-            raise ValueError("arquivo de contratos muito grande")
-        raw = stream.read(MAX_BYTES + 1)
-    if len(raw) > MAX_BYTES:
-        raise ValueError("arquivo de contratos muito grande")
+    # An absent catalog can mean an empty registry, but disappearance after
+    # the first inspection means the source changed, not an empty registry.
+    initial = check_regular(target, require_single_link=require_single_link)
+    changed = "catálogo alterado durante a leitura; confira os dados e tente novamente"
+    try:
+        with os.fdopen(open_regular(target, os.O_RDONLY, require_single_link=require_single_link), "rb") as stream:
+            before = os.fstat(stream.fileno())
+            if before.st_size > MAX_BYTES:
+                raise ValueError("arquivo de contratos muito grande")
+            if _read_identity(initial) != _read_identity(before):
+                raise ValueError(changed)
+            raw = stream.read(MAX_BYTES + 1)
+            if len(raw) > MAX_BYTES:
+                raise ValueError("arquivo de contratos muito grande")
+            after = os.fstat(stream.fileno())
+            current = check_regular(target, require_single_link=require_single_link)
+            if (len(raw) != before.st_size or _read_identity(before) != _read_identity(after)
+                    or _read_identity(after) != _read_identity(current)):
+                raise ValueError(changed)
+    except FileNotFoundError:
+        raise ValueError(changed) from None
     return raw
 
 
