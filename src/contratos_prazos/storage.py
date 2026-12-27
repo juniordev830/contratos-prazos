@@ -41,6 +41,23 @@ def _read_identity(info: os.stat_result) -> tuple:
             info.st_size, info.st_mtime_ns, info.st_ctime_ns)
 
 
+def _same_path_version(path_info: os.stat_result, descriptor: os.stat_result, *, windows: bool) -> bool:
+    if not windows:
+        return _read_identity(path_info) == _read_identity(descriptor)
+
+    # CPython 3.12 on Windows exposes creation time as path st_ctime, but
+    # fstat may report metadata change time. Compare the common creation
+    # timestamp (older Python exposed it as ctime in both observations).
+    # The executable bits can also be inferred from the pathname extension.
+    # Compare full metadata separately within each observation type.
+    def common(info: os.stat_result) -> tuple:
+        return (info.st_dev, info.st_ino, info.st_mode & ~0o111,
+                info.st_nlink, info.st_size, info.st_mtime_ns,
+                getattr(info, "st_birthtime_ns", info.st_ctime_ns))
+
+    return common(path_info) == common(descriptor)
+
+
 def _read_catalog_bytes(target: Path, *, require_single_link: bool = False) -> bytes:
     # An absent catalog can mean an empty registry, but disappearance after
     # the first inspection means the source changed, not an empty registry.
@@ -51,7 +68,7 @@ def _read_catalog_bytes(target: Path, *, require_single_link: bool = False) -> b
             before = os.fstat(stream.fileno())
             if before.st_size > MAX_BYTES:
                 raise ValueError("arquivo de contratos muito grande")
-            if _read_identity(initial) != _read_identity(before):
+            if not _same_path_version(initial, before, windows=os.name == "nt"):
                 raise ValueError(changed)
             raw = stream.read(MAX_BYTES + 1)
             if len(raw) > MAX_BYTES:
@@ -59,7 +76,8 @@ def _read_catalog_bytes(target: Path, *, require_single_link: bool = False) -> b
             after = os.fstat(stream.fileno())
             current = check_regular(target, require_single_link=require_single_link)
             if (len(raw) != before.st_size or _read_identity(before) != _read_identity(after)
-                    or _read_identity(after) != _read_identity(current)):
+                    or _read_identity(initial) != _read_identity(current)
+                    or not _same_path_version(current, after, windows=os.name == "nt")):
                 raise ValueError(changed)
     except FileNotFoundError:
         raise ValueError(changed) from None

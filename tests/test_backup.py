@@ -143,3 +143,24 @@ def test_catalog_disappearance_after_inspection_is_not_empty_registry(tmp_path, 
     assert not source.exists()
     monkeypatch.undo()
     assert storage.load_contracts(source) == []
+
+
+def test_windows_path_and_descriptor_creation_time_agree_despite_ctime_difference():
+    from types import SimpleNamespace
+    from contratos_prazos.storage import _same_path_version, _read_identity
+    import stat
+
+    attrs = dict(st_dev=1, st_ino=2, st_nlink=1, st_size=10,
+                 st_mtime_ns=30, st_mode=stat.S_IFREG | 0o600,
+                 st_birthtime_ns=10, st_ctime_ns=10)
+    path = SimpleNamespace(**attrs)
+    descriptor = SimpleNamespace(**(attrs | {"st_ctime_ns": 20}))
+    assert _same_path_version(path, descriptor, windows=True)
+    assert not _same_path_version(path, descriptor, windows=False)
+    # Cross-observation comparison still detects identity, contents and link
+    # changes, while comparing descriptor-to-descriptor detects metadata changes.
+    for attr in ("st_dev", "st_ino", "st_nlink", "st_size", "st_mtime_ns", "st_birthtime_ns"):
+        modified = SimpleNamespace(**(vars(descriptor) | {attr: getattr(descriptor, attr) + 1}))
+        assert not _same_path_version(path, modified, windows=True)
+    assert _read_identity(descriptor) != _read_identity(
+        SimpleNamespace(**(vars(descriptor) | {"st_ctime_ns": 40})))
