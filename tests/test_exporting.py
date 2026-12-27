@@ -229,5 +229,7 @@ def test_csv_escapes_nonprinting_note_controls_without_changing_catalog(tmp_path
     expected = text.replace(mark, f"\\u{ord(mark):04x}").replace("\r\n", "\n")
     assert row["notes"] == expected
     assert mark not in report.stdout
-    assert json.loads(run_cli(path, "export", "--format", "json").stdout)["contracts"][0]["notes"] == text
+    json_report = run_cli(path, "export", "--format", "json", encoding="utf-8")
+    assert json_report.returncode == 0, json_report.stderr
+    assert json.loads(json_report.stdout)["contracts"][0]["notes"] == text
     assert path.read_bytes() == before
