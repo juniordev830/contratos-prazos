@@ -26,6 +26,10 @@ criar saída parcial.
 Verificar também as prévias de renovação e exclusão de um catálogo
 compacto válido que excederia 1 MB após a serialização canônica: ambos
 os comandos devem recusar sem gravar nem criar uma trava.
+Verificar exportação CSV de observações fictícias com NUL, ESC, DEL, C1
+e separadores Unicode: controles devem aparecer de forma visível, com
+tabulação e CR/LF preservados, e o catálogo e o JSON exportado devem
+conservar o texto original.
 
 ## Próximos limites a resolver
 
