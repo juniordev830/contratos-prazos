@@ -2,7 +2,7 @@
 
 ## Objetivo e fluxo
 
-Controle de contratos, renovação e alertas de vencimento. core.py guarda a consulta básica. records.py valida alterações nos registros, storage.py persiste e cli.py define como as operações são expostas.
+Controle de contratos, renovação e alertas de vencimento. core.py guarda a consulta básica. records.py valida alterações nos registros, storage.py persiste e cli.py define como as operações são expostas. exporting.py torna visíveis controles de apresentação no terminal e CSV; o relatório JSON aplica escapes válidos após serializar, sem alterar os valores decodificados.
 
 **Tecnologias identificadas** · Python.
 
@@ -15,7 +15,7 @@ Controle de contratos, renovação e alertas de vencimento. core.py guarda a con
 | [src/contratos_prazos/__init__.py](../src/contratos_prazos/__init__.py) | Implementação | — |
 | [src/contratos_prazos/cli.py](../src/contratos_prazos/cli.py) | Ponto de leitura para entrada ou composição | `parser`, `main` |
 | [src/contratos_prazos/core.py](../src/contratos_prazos/core.py) | Implementação | `Contrato`, `Contrato.__post_init__`, `proximos_vencimentos` |
-| [src/contratos_prazos/exporting.py](../src/contratos_prazos/exporting.py) | Implementação | `export_contracts` |
+| [src/contratos_prazos/exporting.py](../src/contratos_prazos/exporting.py) | Implementação | `export_contracts`, `visible_text` |
 | [src/contratos_prazos/records.py](../src/contratos_prazos/records.py) | Implementação | `parse_date`, `ContractRecord`, `ContractRecord.__post_init__`, `ContractRecord.to_dict`, `ContractRecord.from_dict`, `validate_registry`, `add_contract`, `remove_contract`, `renew_contract` |
 | [src/contratos_prazos/_files.py](../src/contratos_prazos/_files.py) | Validação de arquivo regular, links e identidade | `check_regular`, `open_regular` |
 | [src/contratos_prazos/_locking.py](../src/contratos_prazos/_locking.py) | Trava vazia de link físico único para transações cooperativas | `exclusive_catalog` |

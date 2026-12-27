@@ -28,8 +28,11 @@ compacto válido que excederia 1 MB após a serialização canônica: ambos
 os comandos devem recusar sem gravar nem criar uma trava.
 Verificar exportação CSV de observações fictícias com NUL, ESC, DEL, C1
 e separadores Unicode: controles devem aparecer de forma visível, com
-tabulação e CR/LF preservados, e o catálogo e o JSON exportado devem
-conservar o texto original.
+tabulação e CR/LF preservados. No relatório JSON, confirme a ausência
+de controles de apresentação crus (DEL, C1, separadores e Bidi_Control),
+com valores decodificados idênticos, inclusive escapes literais,
+acentos e emojis. O catálogo deve conservar os mesmos bytes.
+O teste do candidato fonte cobre o fluxo da CLI extraída.
 
 ## Próximos limites a resolver
 
