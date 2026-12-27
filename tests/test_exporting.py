@@ -202,6 +202,8 @@ def test_bidi_controls_are_visible_in_human_exports_but_json_is_lossless(tmp_pat
     assert row["notes"] == notes.replace(mark, visible)
     json_report = run_cli(path, "export", encoding="utf-8")
     assert json_report.returncode == 0, json_report.stderr
+    assert mark not in json_report.stdout
+    assert visible in json_report.stdout
     row_json = json.loads(json_report.stdout)["contracts"][0]
     assert row_json["title"] == title and row_json["notes"] == notes
     assert path.read_bytes() == before
@@ -231,5 +233,16 @@ def test_csv_escapes_nonprinting_note_controls_without_changing_catalog(tmp_path
     assert mark not in report.stdout
     json_report = run_cli(path, "export", "--format", "json", encoding="utf-8")
     assert json_report.returncode == 0, json_report.stderr
+    assert mark not in json_report.stdout
     assert json.loads(json_report.stdout)["contracts"][0]["notes"] == text
     assert path.read_bytes() == before
+
+
+def test_json_presentation_escapes_preserve_literal_sequences_and_unicode():
+    text = "Texto fictício " + chr(0x202e) + " 📚 " + r"\u202e" + "\n" + chr(0x85)
+    records = [contract(title="Revisão 📚", notes=text)]
+    report = export_contracts(records, TODAY)
+    assert chr(0x202e) not in report and chr(0x85) not in report
+    assert r"\u202e" in report and r"\\u202e" in report
+    assert "Revisão 📚" in report
+    assert json.loads(report)["contracts"][0]["notes"] == text

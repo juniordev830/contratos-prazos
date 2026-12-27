@@ -56,7 +56,11 @@ def export_contracts(
             filters["started_only"] = True
         if expires_between is not None:
             filters["expires_between"] = [bound.isoformat() for bound in expires_between]
-        return json.dumps({**filters, "contracts": rows}, ensure_ascii=False, indent=2) + "\n"
+        # Escape actual presentation controls in the serialized JSON, not in
+        # the original values. The encoder already handles C0; translating the
+        # remaining characters leaves structure and literal escape text intact.
+        document = json.dumps({**filters, "contracts": rows}, ensure_ascii=False, indent=2)
+        return visible_text(document) + "\n"
 
     fields = ("id", "title", "counterparty", "started_on", "expires_on",
               "amount_cents", "renewal_days", "renewal_count", "notes", "status")

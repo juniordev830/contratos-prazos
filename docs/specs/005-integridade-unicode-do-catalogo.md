@@ -17,4 +17,4 @@
 
 ## Visualização de texto
 
-A listagem no terminal e o CSV devem representar caracteres Unicode Bidi_Control como sequências visíveis `\uXXXX`, preservando o conteúdo restante. O CSV continua protegendo fórmulas. O catálogo, backups e valores JSON decodificados preservam o original; esta proteção não é anonimização nem substitui a validação do consumidor JSON.
+A listagem no terminal e o CSV devem representar caracteres Unicode Bidi_Control como sequências visíveis `\uXXXX`, preservando o conteúdo restante. O CSV continua protegendo fórmulas. O relatório JSON representa DEL/C1, separadores de linha/parágrafo e Bidi_Control por escapes Unicode válidos, preservando inclusive sequências de escape literais. O catálogo, backups e valores JSON decodificados preservam o original; esta proteção não é anonimização nem substitui a validação do consumidor JSON.

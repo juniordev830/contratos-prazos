@@ -57,7 +57,9 @@ def test_source_candidate_runs_clean_cli(tmp_path):
     report = cli('export', '--format', 'csv', data=control_catalog)
     row = next(csv.DictReader(io.StringIO(report), delimiter=';'))
     assert row['notes'] == r'Nota fictícia\u0000\u001b\u0085\u2028' + '\t\ncontinuação'
-    assert json.loads(cli('export', data=control_catalog))['contracts'][0]['notes'] == text
+    json_report = cli('export', data=control_catalog)
+    assert not any(mark in json_report for mark in ('\x00', '\x1b', '\x85', '\u2028'))
+    assert json.loads(json_report)['contracts'][0]['notes'] == text
     assert control_catalog.read_bytes() == original
     if os.name == 'posix':
         alias = tmp_path / 'alias.json'
