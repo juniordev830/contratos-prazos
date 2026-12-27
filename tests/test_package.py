@@ -1,5 +1,7 @@
 """Source candidate must be reproducible, self-contained and read-only to data."""
+import csv
 import hashlib
+import io
 import json
 import os
 from pathlib import Path
@@ -44,6 +46,19 @@ def test_source_candidate_runs_clean_cli(tmp_path):
     counts = json.loads(cli('summary', '--counts-only', '--as-of', '2040-01-01'))
     assert counts == {'total': 1, 'active': 1, 'due': 0, 'expired': 0, 'renewals': 0}
     assert catalog.read_bytes() == before
+    # Legacy notes may include nonprinting controls, but CSV must display
+    # them as visible text. The extracted JSON export remains lossless.
+    control_catalog = tmp_path / 'control-demo.json'
+    fixture = json.loads(before)
+    text = "Nota fictícia\x00\x1b\x85\u2028\t\ncontinuação"
+    fixture['contracts'][0]['notes'] = text
+    control_catalog.write_text(json.dumps(fixture), encoding='utf-8')
+    original = control_catalog.read_bytes()
+    report = cli('export', '--format', 'csv', data=control_catalog)
+    row = next(csv.DictReader(io.StringIO(report), delimiter=';'))
+    assert row['notes'] == r'Nota fictícia\u0000\u001b\u0085\u2028' + '\t\ncontinuação'
+    assert json.loads(cli('export', data=control_catalog))['contracts'][0]['notes'] == text
+    assert control_catalog.read_bytes() == original
     if os.name == 'posix':
         alias = tmp_path / 'alias.json'
         os.link(catalog, alias)

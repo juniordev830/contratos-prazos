@@ -214,3 +214,22 @@ def test_visible_bidi_preserves_unrelated_unicode_and_formula_guard():
     assert row["notes"] == "'=1\\u202e + 2 👩\u200d💻"
     assert row["title"] == records[0].title
     assert json.loads(export_contracts(records, TODAY))["contracts"][0]["notes"] == text
+
+
+@pytest.mark.parametrize("mark", ["\x00", "\x1b", "\x7f", "\x85", "\x9b", "\u2028", "\u2029"])
+def test_csv_escapes_nonprinting_note_controls_without_changing_catalog(tmp_path, mark):
+    path = tmp_path / "contratos.json"
+    text = f"Nota fictícia{mark}continuação\tcom tab\r\nsegunda linha 👩\u200d💻"
+    save_contracts([contract(notes=text)], path)
+    before = path.read_bytes()
+    report = run_cli(path, "export", "--format", "csv", encoding="utf-8")
+    assert report.returncode == 0, report.stderr
+    row = next(csv.DictReader(io.StringIO(report.stdout), delimiter=";"))
+    # run_cli normalizes CRLF in subprocess text output.
+    expected = text.replace(mark, f"\\u{ord(mark):04x}").replace("\r\n", "\n")
+    assert row["notes"] == expected
+    assert mark not in report.stdout
+    json_report = run_cli(path, "export", "--format", "json", encoding="utf-8")
+    assert json_report.returncode == 0, json_report.stderr
+    assert json.loads(json_report.stdout)["contracts"][0]["notes"] == text
+    assert path.read_bytes() == before

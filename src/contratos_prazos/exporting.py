@@ -16,8 +16,19 @@ _BIDI_ESCAPES = {code: f"\\u{code:04x}" for code in (
 )}
 
 
+# CSV notes may contain legacy controls which are valid in the lossless JSON
+# catalog, but NUL and terminal control bytes are unsafe during display/import.
+# Keep ordinary tab/CR/LF for multiline CSV cells and escape other controls.
+_VISIBLE_ESCAPES = {
+    **_BIDI_ESCAPES,
+    **{code: f"\\u{code:04x}" for code in (
+        *range(0x20), *range(0x7F, 0xA0), 0x2028, 0x2029,
+    ) if code not in (0x09, 0x0A, 0x0D)},
+}
+
+
 def visible_text(value: str) -> str:
-    return value.translate(_BIDI_ESCAPES)
+    return value.translate(_VISIBLE_ESCAPES)
 
 
 def export_contracts(
