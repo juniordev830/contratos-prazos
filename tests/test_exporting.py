@@ -179,15 +179,18 @@ def test_summary_counts_only_omits_dates_and_amounts(tmp_path):
     assert path.read_bytes() == before
 
 
+@pytest.mark.parametrize("console_encoding", ["utf-8", "cp1252"])
 @pytest.mark.parametrize("mark", ["\u061c", "\u200e", "\u200f", "\u202a", "\u202b", "\u202c", "\u202d", "\u202e",
                                    "\u2066", "\u2067", "\u2068", "\u2069"])
-def test_bidi_controls_are_visible_in_human_exports_but_json_is_lossless(tmp_path, mark):
+def test_bidi_controls_are_visible_in_human_exports_but_json_is_lossless(tmp_path, mark, console_encoding, monkeypatch):
+    # Human-readable listing follows the console encoding; JSON/CSV always use UTF-8.
+    monkeypatch.setenv("PYTHONIOENCODING", console_encoding)
     path = tmp_path / "contracts.json"
     title = f"Contrato{mark} fictício"
     notes = f"Nota{mark} preservada"
     save_contracts([contract(title=title, notes=notes)], path)
     before = path.read_bytes()
-    listed = run_cli(path, "list", encoding="utf-8")
+    listed = run_cli(path, "list", encoding=console_encoding)
     assert listed.returncode == 0, listed.stderr
     visible = f"\\u{ord(mark):04x}"
     assert mark not in listed.stdout
