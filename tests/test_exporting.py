@@ -177,3 +177,37 @@ def test_summary_counts_only_omits_dates_and_amounts(tmp_path):
         invalid = run_cli(path, "summary", "--counts-only", incompatible)
         assert invalid.returncode == 2 and not invalid.stdout
     assert path.read_bytes() == before
+
+
+@pytest.mark.parametrize("mark", ["\u061c", "\u200e", "\u200f", "\u202a", "\u202b", "\u202c", "\u202d", "\u202e",
+                                   "\u2066", "\u2067", "\u2068", "\u2069"])
+def test_bidi_controls_are_visible_in_human_exports_but_json_is_lossless(tmp_path, mark):
+    path = tmp_path / "contracts.json"
+    title = f"Contrato{mark} fictício"
+    notes = f"Nota{mark} preservada"
+    save_contracts([contract(title=title, notes=notes)], path)
+    before = path.read_bytes()
+    listed = run_cli(path, "list", encoding="utf-8")
+    assert listed.returncode == 0, listed.stderr
+    visible = f"\\u{ord(mark):04x}"
+    assert mark not in listed.stdout
+    assert title.replace(mark, visible) in listed.stdout
+    csv_report = run_cli(path, "export", "--format", "csv", encoding="utf-8")
+    assert csv_report.returncode == 0, csv_report.stderr
+    row = next(csv.DictReader(io.StringIO(csv_report.stdout), delimiter=";"))
+    assert row["title"] == title.replace(mark, visible)
+    assert row["notes"] == notes.replace(mark, visible)
+    json_report = run_cli(path, "export", encoding="utf-8")
+    assert json_report.returncode == 0, json_report.stderr
+    row_json = json.loads(json_report.stdout)["contracts"][0]
+    assert row_json["title"] == title and row_json["notes"] == notes
+    assert path.read_bytes() == before
+
+
+def test_visible_bidi_preserves_unrelated_unicode_and_formula_guard():
+    text = "=1\u202e + 2 👩\u200d💻"
+    records = [contract(title="Revisão 👩\u200d💻", notes=text)]
+    row = next(csv.DictReader(io.StringIO(export_contracts(records, TODAY, format="csv")), delimiter=";"))
+    assert row["notes"] == "'=1\\u202e + 2 👩\u200d💻"
+    assert row["title"] == records[0].title
+    assert json.loads(export_contracts(records, TODAY))["contracts"][0]["notes"] == text

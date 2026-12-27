@@ -25,7 +25,7 @@ flowchart TD
     subgraph MAPA["Fluxo do projeto"]
         subgraph interface ["TERMINAL"]
             cli("Comandos e opções<br/>cli.py")
-            export("Consultas JSON ou CSV e resumo<br/>exporting.py · cli.py")
+            export("Consultas JSON ou CSV, resumo e texto visível<br/>exporting.py · cli.py")
             cli -->|"exporta consultas"| export
         end
         subgraph domain ["REGRAS DOS CONTRATOS"]
@@ -252,7 +252,7 @@ python -m contratos_prazos.cli export --format json --as-of 2026-11-11
 python -m contratos_prazos.cli export --format csv --status due --days 90 --query suporte --as-of 2026-11-11 > consulta.csv
 ```
 
-Os relatórios JSON e CSV são exportados em UTF-8, independentemente da codificação do terminal. O JSON informa a data de referência, janela de alerta e situação de cada contrato. O CSV usa ponto e vírgula, valores inteiros em centavos e cabeçalho mesmo quando não há resultados. Textos que poderiam ser interpretados como fórmulas recebem apóstrofo no CSV; os valores armazenados e a exportação JSON permanecem originais.
+Os relatórios JSON e CSV são exportados em UTF-8, independentemente da codificação do terminal. O JSON informa a data de referência, janela de alerta e situação de cada contrato. O CSV usa ponto e vírgula, valores inteiros em centavos e cabeçalho mesmo quando não há resultados. Textos que poderiam ser interpretados como fórmulas recebem apóstrofo no CSV; os valores armazenados e a exportação JSON permanecem originais. Na listagem em terminal e no CSV, controles direcionais Unicode (Bidi_Control) aparecem como sequências visíveis `\uXXXX`, sem alterar outras letras, acentos, emojis ou o cadastro. O JSON preserva o texto original para integração; trate-o como dado não confiável ao renderizar.
 
 Para exportar sem as anotações, use `export --omit-notes` com JSON ou CSV.
 Use também `--omit-counterparty` para remover o campo ou a coluna da contraparte.

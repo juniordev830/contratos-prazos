@@ -13,7 +13,7 @@ from .records import (
     renew_contract, search_contracts, contract_status, registry_summary,
 )
 from .storage import backup_contracts, encode_catalog, load_contracts, update_contracts, validate_catalog_file
-from .exporting import export_contracts
+from .exporting import export_contracts, visible_text
 
 
 def parser() -> argparse.ArgumentParser:
@@ -176,7 +176,7 @@ def main(argv: list[str] | None = None) -> int:
             for item in selected:
                 status = contract_status(item, today, args.days)
                 print(
-                    f"{item.id} | {item.title} | {item.counterparty} | "
+                    f"{item.id} | {visible_text(item.title)} | {visible_text(item.counterparty)} | "
                     f"vencimento={item.expires_on} | status={status} | "
                     f"R$ {item.amount_cents // 100},{item.amount_cents % 100:02d}"
                 )
