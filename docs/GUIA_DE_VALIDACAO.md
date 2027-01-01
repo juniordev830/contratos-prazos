@@ -44,3 +44,11 @@ O JSON é local e não criptografado. Planejar backup, auditoria e controle de a
 - [ ] Cenários de entrada, saída e erro estão documentados.
 - [ ] Nada de dados pessoais, credenciais ou arquivos gerados versionados.
 - [ ] PR separado antes de alterar a principal.
+
+### Recorte de início
+
+Execute `summary --counts-only --begins-between 2027-01-01 2027-01-31` com um catálogo fictício. Confira os limites inclusivos, a interseção com vencimento e status, a rejeição de intervalo invertido sem saída e a igualdade dos bytes do catálogo antes e depois. O resumo representa os registros atuais, não um histórico.
+
+### Recorte por sobreposição
+
+Verifique contratos que terminam no primeiro dia, começam no último dia, atravessam o período inteiro ou ficam fora dele. O filtro `--overlaps` é inclusivo e combina os demais filtros em lista, exportação JSON/CSV e resumo. Compare os bytes do cadastro antes/depois; intervalos invertidos devem falhar mesmo sem registros. O recorte não reconstrói histórico jurídico.

@@ -31,10 +31,24 @@ def visible_text(value: str) -> str:
     return value.translate(_VISIBLE_ESCAPES)
 
 
+def _spreadsheet_formula_prefix(value: str) -> bool:
+    # Some importers trim whitespace or a leading BOM before interpreting cells.
+    # Check the first significant character without changing the text itself.
+    if value.startswith(("\t", "\r", "\n")):
+        return True
+    for char in value:
+        if char.isspace() or char == "\ufeff":
+            continue
+        return char in "=+-@"
+    return False
+
+
 def export_contracts(
     records: list[ContractRecord], today: date, *, format: str = "json",
     status: str = "all", query: str = "", days: int = 30,
     started_only: bool = False, expires_between: tuple[date, date] | None = None,
+    started_between: tuple[date, date] | None = None,
+    overlaps: tuple[date, date] | None = None,
     omit_notes: bool = False, omit_counterparty: bool = False, sort_by: str = "expiration",
     omit_amount: bool = False,
 ) -> str:
@@ -42,7 +56,7 @@ def export_contracts(
         raise ValueError("formato deve ser json ou csv")
     selected = search_contracts(
         records, today, status=status, query=query, days=days, started_only=started_only,
-        expires_between=expires_between, sort_by=sort_by,
+        expires_between=expires_between, started_between=started_between, overlaps=overlaps, sort_by=sort_by,
     )
     rows = [dict(item.to_dict(), status=contract_status(item, today, days)) for item in selected]
     omitted = {field for field, omit in (("notes", omit_notes), ("counterparty", omit_counterparty),
@@ -56,6 +70,10 @@ def export_contracts(
             filters["started_only"] = True
         if expires_between is not None:
             filters["expires_between"] = [bound.isoformat() for bound in expires_between]
+        if started_between is not None:
+            filters["started_between"] = [bound.isoformat() for bound in started_between]
+        if overlaps is not None:
+            filters["overlaps"] = [bound.isoformat() for bound in overlaps]
         # Escape actual presentation controls in the serialized JSON, not in
         # the original values. The encoder already handles C0; translating the
         # remaining characters leaves structure and literal escape text intact.
@@ -75,7 +93,7 @@ def export_contracts(
         for key, value in row.items():
             if isinstance(value, str):
                 value = visible_text(value)
-                if value.lstrip().startswith(("=", "+", "-", "@")) or value.startswith(("\t", "\r", "\n")):
+                if _spreadsheet_formula_prefix(value):
                     value = "'" + value
             safe[key] = value
         writer.writerow(safe)
