@@ -45,6 +45,10 @@ def test_source_candidate_runs_clean_cli(tmp_path):
     assert 'DEMO01' in cli('list')
     counts = json.loads(cli('summary', '--counts-only', '--as-of', '2040-01-01'))
     assert counts == {'total': 1, 'active': 1, 'due': 0, 'expired': 0, 'renewals': 0}
+    assert json.loads(cli('summary', '--by-month-json', '--status', 'active', '--as-of', '2040-01-01')) == [{'month': '2040-12', 'count': 1}]
+    assert json.loads(cli('summary', '--by-month-json', '--status', 'due', '--as-of', '2040-01-01')) == []
+    assert json.loads(cli('summary', '--counts-only', '--begins-between', '2040-01-01', '2040-01-01'))['total'] == 1
+    assert json.loads(cli('summary', '--counts-only', '--begins-between', '2040-01-02', '2040-01-02'))['total'] == 0
     assert catalog.read_bytes() == before
     # Legacy notes may include nonprinting controls, but CSV must display
     # them as visible text. The extracted JSON export remains lossless.
@@ -60,6 +64,13 @@ def test_source_candidate_runs_clean_cli(tmp_path):
     json_report = cli('export', data=control_catalog)
     assert not any(mark in json_report for mark in ('\x00', '\x1b', '\x85', '\u2028'))
     assert json.loads(json_report)['contracts'][0]['notes'] == text
+    assert control_catalog.read_bytes() == original
+    fixture['contracts'][0]['notes'] = ' \ufeff =1+1'
+    control_catalog.write_text(json.dumps(fixture), encoding='utf-8')
+    original = control_catalog.read_bytes()
+    report = cli('export', '--format', 'csv', data=control_catalog)
+    assert next(csv.DictReader(io.StringIO(report), delimiter=';'))['notes'] == "' \ufeff =1+1"
+    assert json.loads(cli('export', data=control_catalog))['contracts'][0]['notes'] == ' \ufeff =1+1'
     assert control_catalog.read_bytes() == original
     if os.name == 'posix':
         alias = tmp_path / 'alias.json'

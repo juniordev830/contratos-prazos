@@ -184,3 +184,31 @@ def test_lock_namespace_cannot_be_replaced_or_used_as_backup(tmp_path):
         save_contracts([], lock)
     assert lock.read_bytes() == b''
     assert catalog.read_bytes() == before
+
+
+def test_mutation_does_not_normalize_invalid_parent_prefix(tmp_path):
+    from contratos_prazos.storage import backup_contracts, save_contracts
+
+    catalog = tmp_path / 'catalog.json'
+    make_catalog(catalog)
+    before = catalog.read_bytes()
+    missing = tmp_path / 'missing-directory'
+    ordinary = tmp_path / 'ordinary-file'
+    ordinary.write_bytes(b'fictional')
+    for component in (missing, ordinary):
+        path = component / '..' / catalog.name
+        result = run_cli(path, 'remove', 'FICTICIO')
+        assert result.returncode == 2, result
+        assert not result.stdout
+        assert str(tmp_path) not in result.stderr
+        assert catalog.read_bytes() == before
+        with pytest.raises(ValueError, match='diretório existente'):
+            save_contracts([], path)
+        with pytest.raises(ValueError, match='diretório existente'):
+            backup_contracts(component / '..' / 'copy.json', catalog)
+        assert catalog.read_bytes() == before
+        assert not (tmp_path / 'copy.json').exists()
+    assert not missing.exists()
+    real = tmp_path / 'real-directory'
+    real.mkdir()
+    assert run_cli(real / '..' / catalog.name, 'remove', 'FICTICIO').returncode == 0

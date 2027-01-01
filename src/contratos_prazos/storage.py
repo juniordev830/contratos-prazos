@@ -120,6 +120,19 @@ def load_contracts(path: Path | None = None) -> list[ContractRecord]:
 
 
 def _check_catalog_destination(target: Path) -> None:
+    # Before resolving a parent or creating new directories, inspect the
+    # original prefixes that would otherwise disappear behind "..".
+    # A missing directory or regular file is not a traversable directory.
+    parent = target.parent
+    parts = parent.parts[1:] if parent.anchor else parent.parts
+    if ".." in parts:
+        prefix = Path(parent.anchor) if parent.anchor else Path(".")
+        last_parent = max(index for index, part in enumerate(parts) if part == "..")
+        for part in parts[:last_parent + 1]:
+            prefix /= part
+            if not prefix.is_dir():
+                raise ValueError("componente intermediário deve ser um diretório existente")
+
     # These names belong exclusively to the local writer-lock protocol. A
     # replacement or backup at this destination could invalidate the lock.
     name = target.name.rstrip(" .") if os.name == "nt" else target.name
@@ -212,6 +225,7 @@ def update_contracts(
 ) -> list[ContractRecord]:
     """Read, modify and replace a catalog under one local writer lock."""
     requested = path if path is not None else default_path()
+    _check_catalog_destination(requested)
     target = requested.parent.resolve() / requested.name
     _check_catalog_destination(target)
     target.parent.mkdir(parents=True, exist_ok=True, mode=0o700)

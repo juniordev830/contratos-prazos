@@ -246,3 +246,20 @@ def test_json_presentation_escapes_preserve_literal_sequences_and_unicode():
     assert r"\u202e" in report and r"\\u202e" in report
     assert "Revisão 📚" in report
     assert json.loads(report)["contracts"][0]["notes"] == text
+
+
+@pytest.mark.parametrize("prefix", ["\ufeff", " \ufeff ", "\u00a0\ufeff\ufeff", " \ufeff\t"])
+@pytest.mark.parametrize("formula", ["=1+1", "+1", "-2", "@SUM(A1)"])
+def test_csv_formula_guard_after_leading_bom(prefix, formula):
+    text = prefix + formula
+    records = [contract(title="\ufeff" + formula, notes=text)]
+    row = next(csv.DictReader(io.StringIO(export_contracts(records, TODAY, format="csv")), delimiter=";"))
+    assert row["title"] == "'\ufeff" + formula
+    assert row["notes"] == "'" + text
+    assert json.loads(export_contracts(records, TODAY))["contracts"][0]["notes"] == text
+
+
+def test_bom_in_non_formula_text_remains_lossless():
+    text = "\ufeff Revisão 📚"
+    row = next(csv.DictReader(io.StringIO(export_contracts([contract(notes=text)], TODAY, format="csv")), delimiter=";"))
+    assert row["notes"] == text

@@ -25,14 +25,14 @@ flowchart TD
     subgraph MAPA["Fluxo do projeto"]
         subgraph interface ["TERMINAL"]
             cli("Comandos e opções<br/>cli.py")
-            export("Consultas JSON/CSV e resumo<br/>controles de apresentação visíveis<br/>exporting.py · cli.py")
+            export("Consultas JSON/CSV e resumo<br/>filtros de início/vencimento/sobreposição e CSV protegido<br/>exporting.py · cli.py")
             cli -->|"exporta consultas"| export
         end
         subgraph domain ["REGRAS DOS CONTRATOS"]
             records("Validação e vencimentos<br/>records.py")
         end
         subgraph files ["PERSISTÊNCIA LOCAL"]
-            storage("Leitura com conferência de identidade e escrita<br/>storage.py")
+            storage("Leitura com conferência de identidade e escrita por caminho validado<br/>storage.py")
             lock("Trava exclusiva vazia<br/>_locking.py")
             filesCheck("Arquivos regulares e identidade<br/>_files.py")
             catalog[("Catálogo<br/>JSON")]
@@ -144,6 +144,20 @@ na consulta, junto com os demais filtros. Datas invertidas são recusadas.
 A exportação JSON informa o intervalo quando selecionado; o CSV mantém
 as mesmas colunas. Nenhum dos três comandos altera o catálogo.
 
+Para consultar contratos iniciados em determinado período, use
+`--begins-between INÍCIO FIM` nos mesmos três comandos. Ambos os limites
+são inclusivos; o início registrado não muda ao renovar. O filtro combina
+por interseção com `--expires-between`, `--only-started`, busca e status.
+Datas invertidas são recusadas mesmo com catálogo vazio. JSON de exportação
+inclui `started_between` quando solicitado; o formato CSV não muda.
+
+```bash
+python -m contratos_prazos.cli summary --counts-only --begins-between 2027-01-01 2027-03-31 --as-of 2027-04-01
+```
+
+O relatório usa os vencimentos e estados atuais do catálogo, não reconstrói
+o histórico jurídico do período. A consulta não modifica o arquivo.
+
 Para planejar sem compartilhar detalhes dos contratos, use:
 
 ```bash
@@ -156,6 +170,23 @@ cronológica, sem incluir meses sem vencimentos; sem resultados, a saída é
 `[]`. A contagem usa os mesmos filtros do resumo, inclui vencimentos
 passados se estiverem na seleção e não modifica o catálogo. Sem
 `--by-month-json`, o resumo continua em texto.
+Para consultar contratos cujo intervalo cadastrado toca ou cruza um período,
+use `--overlaps INÍCIO FIM` em `list`, `export` ou `summary`. Ambos os
+limites são inclusivos: um contrato que termina no primeiro dia, começa no
+último dia ou abrange o período inteiro entra na seleção. O filtro pode ser
+combinado com os recortes de início, vencimento, situação e busca; todos
+precisam corresponder. O JSON detalhado acrescenta `overlaps` somente quando
+informado; colunas CSV e os demais formatos de resumo não mudam.
+
+```bash
+python -m contratos_prazos.cli --data "$demo_db" summary --counts-only --overlaps 2027-01-01 2027-03-31 --as-of 2027-01-01
+```
+
+O recorte usa apenas as datas atualmente cadastradas. Não recupera versões
+anteriores, contratos excluídos nem determina vigência jurídica. A consulta
+não grava ou altera registros. Um intervalo invertido é rejeitado, inclusive
+com o catálogo vazio.
+
 Para integrar o resumo com outro programa, use `summary --json`. Ele retorna
 apenas contagens, total em centavos e próximo vencimento (ou `null`), sem
 identificadores, nomes ou anotações. Os filtros do resumo continuam valendo.
@@ -169,6 +200,11 @@ As opções `--json`, `--by-month-json` e `--counts-only` são mutuamente exclus
 Em todos os modos, `summary --query suporte` restringe a agregação aos contratos
 que correspondem ao mesmo filtro de título, contraparte ou ID de `list` e
 `export`. O filtro pode ser combinado com o intervalo de vencimento.
+O resumo também aceita `--status all|expired|due|active` (padrão: `all`),
+aplicando o mesmo recorte de `list` e `export` antes de calcular todas as
+contagens, valores, próxima data e agrupamento mensal. Exemplo: `summary
+--status due --as-of 2027-01-01 --days 30 --counts-only` contabiliza
+exclusivamente os vencimentos de hoje até 30 dias, inclusive, sem dados individuais.
 
 ## Onde o registro fica
 
@@ -254,7 +290,7 @@ python -m contratos_prazos.cli export --format json --as-of 2026-11-11
 python -m contratos_prazos.cli export --format csv --status due --days 90 --query suporte --as-of 2026-11-11 > consulta.csv
 ```
 
-Os relatórios JSON e CSV são exportados em UTF-8, independentemente da codificação do terminal. O JSON informa a data de referência, janela de alerta e situação de cada contrato. O CSV usa ponto e vírgula, valores inteiros em centavos e cabeçalho mesmo quando não há resultados. Textos que poderiam ser interpretados como fórmulas recebem apóstrofo no CSV; os valores armazenados e a exportação JSON permanecem originais. Na listagem em terminal e no CSV, controles direcionais Unicode (Bidi_Control) aparecem como sequências visíveis `\uXXXX`, sem alterar outras letras, acentos, emojis ou o cadastro. O CSV também torna visíveis caracteres de controle C0/C1, DEL e separadores Unicode de linha/parágrafo, preservando tabulação, CR e LF em células multilineares. Assim observações legadas com NUL ou ESC não entram como controles do relatório. O relatório JSON também representa os controles de apresentação (DEL, C1, separadores de linha/parágrafo e Bidi_Control) por escapes Unicode válidos, sem alterar o valor que seu leitor JSON decodifica. Acentos, emojis e sequências de escape literais são preservados. Use o valor decodificado quando precisar do texto original; trate-o como dado não confiável ao renderizar. A gravação do catálogo e as cópias de segurança permanecem inalteradas.
+Os relatórios JSON e CSV são exportados em UTF-8, independentemente da codificação do terminal. O JSON informa a data de referência, janela de alerta e situação de cada contrato. O CSV usa ponto e vírgula, valores inteiros em centavos e cabeçalho mesmo quando não há resultados. Textos que poderiam ser interpretados como fórmulas recebem apóstrofo no CSV, inclusive quando o sinal inicial é precedido de espaços ou BOM Unicode (U+FEFF); os valores armazenados e a exportação JSON permanecem originais. Na listagem em terminal e no CSV, controles direcionais Unicode (Bidi_Control) aparecem como sequências visíveis `\uXXXX`, sem alterar outras letras, acentos, emojis ou o cadastro. O CSV também torna visíveis caracteres de controle C0/C1, DEL e separadores Unicode de linha/parágrafo, preservando tabulação, CR e LF em células multilineares. Assim observações legadas com NUL ou ESC não entram como controles do relatório. O relatório JSON também representa os controles de apresentação (DEL, C1, separadores de linha/parágrafo e Bidi_Control) por escapes Unicode válidos, sem alterar o valor que seu leitor JSON decodifica. Acentos, emojis e sequências de escape literais são preservados. Use o valor decodificado quando precisar do texto original; trate-o como dado não confiável ao renderizar. A gravação do catálogo e as cópias de segurança permanecem inalteradas.
 
 Para exportar sem as anotações, use `export --omit-notes` com JSON ou CSV.
 Use também `--omit-counterparty` para remover o campo ou a coluna da contraparte.
@@ -320,6 +356,11 @@ Veja a [especificação](docs/specs/001-gravacoes-concorrentes.md).
 Veja o [guia de distribuição interna 0.1.1](docs/DISTRIBUICAO.md) para construir
 um ZIP somente de fontes com manifest verificável, testar em diretório limpo e reverter.
 O catálogo e a trava precisam ser arquivos regulares, não links simbólicos ou FIFOs.
+Antes de normalizar o destino de gravação ou criar seus diretórios, são
+verificados os componentes intermediários anteriores a `..`. Um arquivo comum
+ou diretório inexistente não pode ser eliminado pela normalização e direcionar
+uma alteração a outro catálogo. Diretórios existentes continuam navegáveis;
+novos diretórios sem esse prefixo inválido continuam permitidos.
 A leitura compara identidade, tamanho, número de links e metadados de
 modificação antes da abertura, no descritor antes/depois e no caminho final.
 Erros detectados permitem nova tentativa com a origem estável; isso não

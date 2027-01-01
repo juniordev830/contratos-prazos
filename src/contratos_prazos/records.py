@@ -187,6 +187,8 @@ def search_contracts(
     records: list[ContractRecord], today: date, *,
     status: str = "all", query: str = "", days: int = 30,
     started_only: bool = False, expires_between: tuple[date, date] | None = None,
+    started_between: tuple[date, date] | None = None,
+    overlaps: tuple[date, date] | None = None,
     sort_by: str = "expiration",
 ) -> list[ContractRecord]:
     if sort_by not in ("expiration", "amount-desc"):
@@ -208,11 +210,25 @@ def search_contracts(
             raise ValueError("intervalo de vencimentos deve conter duas datas")
         if expires_between[0] > expires_between[1]:
             raise ValueError("vencimento inicial posterior ao final")
+    if started_between is not None:
+        if (not isinstance(started_between, tuple) or len(started_between) != 2
+                or any(type(bound) is not date for bound in started_between)):
+            raise ValueError("intervalo de início deve conter duas datas")
+        if started_between[0] > started_between[1]:
+            raise ValueError("data de início inicial posterior à final")
+    if overlaps is not None:
+        if (not isinstance(overlaps, tuple) or len(overlaps) != 2
+                or any(type(bound) is not date for bound in overlaps)):
+            raise ValueError("intervalo de sobreposição deve conter duas datas")
+        if overlaps[0] > overlaps[1]:
+            raise ValueError("intervalo de sobreposição invertido")
     words = _search_key(query.strip())
     return sorted(
         (
             item for item in validate_registry(records)
             if (not started_only or item.started_on <= today)
+            and (started_between is None or started_between[0] <= item.started_on <= started_between[1])
+            and (overlaps is None or (item.started_on <= overlaps[1] and item.expires_on >= overlaps[0]))
             and (expires_between is None or expires_between[0] <= item.expires_on <= expires_between[1])
             and (status == "all" or contract_status(item, today, days) == status)
             and (not words or any(
@@ -228,10 +244,14 @@ def search_contracts(
 
 def registry_summary(
     records: list[ContractRecord], today: date, *, days: int = 30, query: str = "",
+    status: str = "all",
     started_only: bool = False, expires_between: tuple[date, date] | None = None,
+    started_between: tuple[date, date] | None = None,
+    overlaps: tuple[date, date] | None = None,
 ) -> dict[str, Any]:
     entries = search_contracts(
-        records, today, days=days, query=query, started_only=started_only, expires_between=expires_between,
+        records, today, days=days, query=query, status=status, started_only=started_only, expires_between=expires_between,
+        started_between=started_between, overlaps=overlaps,
     )
     counts = dict.fromkeys(("expired", "due", "active"), 0)
     for item in entries:

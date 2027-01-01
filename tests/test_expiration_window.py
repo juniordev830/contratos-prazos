@@ -178,3 +178,112 @@ def test_validate_reports_only_count_and_distinguishes_missing_from_empty(tmp_pa
     bad = _cli(path, "validate")
     assert bad.returncode == 2 and not bad.stdout and "campos desconhecidos" in bad.stderr
     assert path.read_bytes() == damaged
+
+def test_summary_status_matches_export_and_monthly_report(tmp_path):
+    path = tmp_path / "contracts.json"
+    for contract_id, expiry in (("expired", "2026-12-31"), ("today", "2027-01-01"),
+                                ("boundary", "2027-01-31"), ("active", "2027-02-01")):
+        result = _cli(path, "add", contract_id, "Fictitious title", "Fictitious party",
+                      "2026-01-01", expiry, "125")
+        assert result.returncode == 0, result.stderr
+    before = path.read_bytes()
+    opts = ("--as-of", "2027-01-01", "--days", "30", "--status", "due")
+    totals = _cli(path, "summary", "--json", *opts)
+    assert totals.returncode == 0, totals.stderr
+    assert json.loads(totals.stdout) == {"total": 2, "expired": 0, "due": 2, "active": 0,
+        "amount_cents": 250, "next_expiration": "2027-01-01", "renewals": 0}
+    assert json.loads(_cli(path, "summary", "--by-month-json", *opts).stdout) == [
+        {"month": "2027-01", "count": 2}]
+    counts = json.loads(_cli(path, "summary", "--counts-only", "--as-of", "2027-01-01",
+                             "--status", "expired").stdout)
+    assert counts == {"total": 1, "expired": 1, "active": 0, "due": 0, "renewals": 0}
+    exported = json.loads(_cli(path, "export", *opts).stdout)
+    assert len(exported["contracts"]) == 2
+    assert path.read_bytes() == before
+
+def test_summary_invalid_status_on_empty_catalog(tmp_path):
+    from contratos_prazos.records import registry_summary
+    with pytest.raises(ValueError, match="status inválido"):
+        registry_summary([], date(2027, 1, 1), status="bad")
+    path = tmp_path / "missing.json"
+    result = _cli(path, "summary", "--status", "bad")
+    assert result.returncode == 2 and not result.stdout and not path.exists()
+
+
+def test_started_between_combines_filters_across_outputs(tmp_path):
+    path = tmp_path / "contracts.json"
+    for contract_id, start, expiry in (
+        ("before", "2026-12-31", "2027-02-01"),
+        ("first", "2027-01-01", "2027-02-01"),
+        ("last", "2027-01-31", "2027-02-01"),
+        ("after", "2027-02-01", "2027-02-01"),
+        ("expiry-outside", "2027-01-01", "2027-03-01"),
+    ):
+        result = _cli(path, "add", contract_id, "Synthetic", "Example", start, expiry, "100")
+        assert result.returncode == 0, result.stderr
+    original = path.read_bytes()
+    opts = ("--begins-between", "2027-01-01", "2027-01-31",
+            "--expires-between", "2027-02-01", "2027-02-01",
+            "--as-of", "2027-01-31", "--status", "due", "--only-started")
+    result = _cli(path, "list", *opts)
+    assert result.returncode == 0, result.stderr
+    assert [line.split(" | ")[0] for line in result.stdout.splitlines()] == ["first", "last"]
+    exported = json.loads(_cli(path, "export", *opts).stdout)
+    assert exported["started_between"] == ["2027-01-01", "2027-01-31"]
+    assert [item["id"] for item in exported["contracts"]] == ["first", "last"]
+    csv_report = _cli(path, "export", "--format", "csv", *opts)
+    assert [row["id"] for row in csv.DictReader(io.StringIO(csv_report.stdout), delimiter=";")] == ["first", "last"]
+    assert json.loads(_cli(path, "summary", "--counts-only", *opts).stdout)["total"] == 2
+    assert json.loads(_cli(path, "summary", "--by-month-json", *opts).stdout) == [{"month": "2027-02", "count": 2}]
+    assert "started_between" not in json.loads(_cli(path, "export").stdout)
+    assert path.read_bytes() == original
+
+
+@pytest.mark.parametrize("action", ["list", "export", "summary"])
+def test_started_between_invalid_empty_catalog(tmp_path, action):
+    path = tmp_path / "missing.json"
+    result = _cli(path, action, "--begins-between", "2027-02-01", "2027-01-01")
+    assert result.returncode == 2 and not result.stdout and "início inicial" in result.stderr
+    assert not path.exists()
+    with pytest.raises(ValueError, match="intervalo de início"):
+        search_contracts([], date(2027, 1, 1), started_between=("2027-01-01", date(2027, 2, 1)))
+
+def test_overlap_includes_boundary_and_spanning_contracts(tmp_path):
+    path = tmp_path / "contratos.json"
+    for identifier, start, expiry in (
+        ("before", "2026-01-01", "2026-12-31"),
+        ("left", "2026-01-01", "2027-01-01"),
+        ("span", "2026-01-01", "2027-02-01"),
+        ("inside", "2027-01-10", "2027-01-20"),
+        ("right", "2027-01-31", "2027-02-01"),
+        ("after", "2027-02-01", "2027-02-01"),
+    ):
+        assert _cli(path, "add", identifier, "Synthetic", "Example", start, expiry, "100").returncode == 0
+    original = path.read_bytes()
+    opts = ("--overlaps", "2027-01-01", "2027-01-31", "--as-of", "2027-01-01")
+    expected = ["left", "inside", "right", "span"]
+    listing = _cli(path, "list", *opts)
+    assert listing.returncode == 0, listing.stderr
+    assert [line.split(" | ")[0] for line in listing.stdout.splitlines()] == expected
+    report = json.loads(_cli(path, "export", *opts).stdout)
+    assert report["overlaps"] == ["2027-01-01", "2027-01-31"]
+    assert [item["id"] for item in report["contracts"]] == expected
+    csv_report = _cli(path, "export", "--format", "csv", *opts)
+    assert [row["id"] for row in csv.DictReader(io.StringIO(csv_report.stdout), delimiter=";")] == expected
+    assert json.loads(_cli(path, "summary", "--counts-only", *opts).stdout)["total"] == 4
+    assert json.loads(_cli(path, "summary", "--by-month-json", *opts).stdout) == [
+        {"month": "2027-01", "count": 2}, {"month": "2027-02", "count": 2}]
+    assert json.loads(_cli(path, "summary", "--json", *opts, "--only-started").stdout)["total"] == 2
+    assert json.loads(_cli(path, "summary", "--counts-only", *opts, "--status", "active").stdout)["total"] == 2
+    assert "overlaps" not in json.loads(_cli(path, "export").stdout)
+    assert path.read_bytes() == original
+
+
+@pytest.mark.parametrize("action", ["list", "export", "summary"])
+def test_overlap_rejects_invalid_range_even_when_empty(tmp_path, action):
+    path = tmp_path / "missing.json"
+    result = _cli(path, action, "--overlaps", "2027-02-01", "2027-01-01")
+    assert result.returncode == 2 and not result.stdout and "sobreposição" in result.stderr
+    assert not path.exists()
+    with pytest.raises(ValueError, match="sobreposição"):
+        search_contracts([], date(2027, 1, 1), overlaps=("2027-01-01", date(2027, 2, 1)))

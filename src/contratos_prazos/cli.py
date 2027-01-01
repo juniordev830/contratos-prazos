@@ -78,6 +78,8 @@ def parser() -> argparse.ArgumentParser:
 
     summary = actions.add_parser("summary", help="relatório consolidado")
     summary.add_argument("--query", default="", help="filtrar por título, contraparte ou ID")
+    summary.add_argument("--status", choices=("all", "expired", "due", "active"), default="all",
+                         help="consolidar somente contratos do status escolhido")
     summary.add_argument("--days", type=int, default=30,
                          help="janela de alerta de 0 a 3650 dias (padrão: 30)")
     summary.add_argument("--as-of", default=None, metavar="AAAA-MM-DD",
@@ -95,6 +97,10 @@ def parser() -> argparse.ArgumentParser:
                             help="incluir somente contratos iniciados na data de referência ou antes")
         action.add_argument("--expires-between", nargs=2, type=parse_date,
                             metavar=("INÍCIO", "FIM"), help="intervalo inclusivo de vencimentos (AAAA-MM-DD)")
+        action.add_argument("--begins-between", dest="started_between", nargs=2, type=parse_date,
+                            metavar=("INÍCIO", "FIM"), help="intervalo inclusivo de início (AAAA-MM-DD)")
+        action.add_argument("--overlaps", nargs=2, type=parse_date,
+                            metavar=("INÍCIO", "FIM"), help="intervalo que toca ou cruza o prazo cadastrado (inclusive)")
     return root
 
 
@@ -113,6 +119,10 @@ def main(argv: list[str] | None = None) -> int:
         )
         period = getattr(args, "expires_between", None)
         expires_between = (period[0], period[1]) if period is not None else None
+        start_period = getattr(args, "started_between", None)
+        started_between = tuple(start_period) if start_period is not None else None
+        overlap_period = getattr(args, "overlaps", None)
+        overlaps = tuple(overlap_period) if overlap_period is not None else None
         entries = load_contracts(args.data) if read_only else []
         if args.command == "add":
             item = ContractRecord(
@@ -168,7 +178,7 @@ def main(argv: list[str] | None = None) -> int:
         elif args.command == "list":
             selected = search_contracts(
                 entries, today, status=args.status, query=args.query, days=args.days,
-                started_only=args.started_only, expires_between=expires_between,
+                started_only=args.started_only, expires_between=expires_between, started_between=started_between, overlaps=overlaps,
                 sort_by=args.sort_by,
             )
             if not selected:
@@ -183,7 +193,7 @@ def main(argv: list[str] | None = None) -> int:
         elif args.command == "export":
             report = export_contracts(entries, today, format=args.format,
                                       status=args.status, query=args.query, days=args.days,
-                                      started_only=args.started_only, expires_between=expires_between,
+                                      started_only=args.started_only, expires_between=expires_between, started_between=started_between, overlaps=overlaps,
                                       omit_notes=args.omit_notes, omit_counterparty=args.omit_counterparty,
                                       sort_by=args.sort_by, omit_amount=args.omit_amount)
             output = getattr(sys.stdout, "buffer", None)
@@ -197,8 +207,8 @@ def main(argv: list[str] | None = None) -> int:
         elif args.command == "summary":
             if args.by_month_json:
                 selected = search_contracts(
-                    entries, today, days=args.days, query=args.query, started_only=args.started_only,
-                    expires_between=expires_between,
+                    entries, today, days=args.days, query=args.query, status=args.status, started_only=args.started_only,
+                    expires_between=expires_between, started_between=started_between, overlaps=overlaps,
                 )
                 counts = Counter(item.expires_on.isoformat()[:7] for item in selected)
                 print(json.dumps([
@@ -206,7 +216,7 @@ def main(argv: list[str] | None = None) -> int:
                 ]))
                 return 0
             total = registry_summary(
-                entries, today, days=args.days, query=args.query, started_only=args.started_only, expires_between=expires_between,
+                entries, today, days=args.days, query=args.query, status=args.status, started_only=args.started_only, expires_between=expires_between, started_between=started_between, overlaps=overlaps,
             )
             if args.counts_only:
                 print(json.dumps({key: total[key] for key in ("total", "active", "due", "expired", "renewals")}))
